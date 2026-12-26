@@ -1,5 +1,6 @@
 /* The paired workspace has its own palette. Keep pairing and system dialogs independent. */
 .workspace {
+  position: relative;
   --bg: #fbfbfd; --ink: #23242d; --muted: #626579; --accent: #5855b7;
   --surface: var(--bg); --line: #e2e3ec; --subtle: #f0f1f7; --selected: #e7e8f5;
   --primary: var(--accent); --primary-hover: #464392; --on-primary: #fff;
@@ -109,7 +110,33 @@
   .workspace .actions { gap: 0; }
   .workspace .dock .permission { flex: 0 1 auto; max-width: calc(100% - 182px); }
 }
+/* Touch changes target sizes and available space, not the command grammar. */
+@media (pointer: coarse), (max-width: 740px) {
+  .workspace { container-type: size; }
+  .workspace header { min-height: 44px; }
+  .workspace .dock { padding-block: 4px max(6px, env(safe-area-inset-bottom)); }
+  .workspace .dock .composer { max-height: 52cqh; }
+  .workspace .dock .actions .send, .workspace .capture, .workspace .step-summary { min-height: 44px; }
+  .workspace .actions .chosen { flex: 1 1 0; min-width: 0; }
+  .workspace .session-line .params { gap: 0; }
+  .workspace .session-line .params button { flex: 1; padding-inline: 4px; }
+  .workspace .session-line .capture { flex: none; }
+  .workspace .session-line input { min-height: 44px; }
+  .workspace .stage:is([data-layout=data],[data-layout=command]) { padding-bottom: max(4px,env(safe-area-inset-bottom)); }
+  .workspace .stage:is([data-layout=data],[data-layout=command]) .composer { max-height: 48cqh; }
+  .workspace .stage[data-layout=command] .panel-body { max-height: 40cqh; }
+  .workspace .stage:is([data-layout=data],[data-layout=command]) .keypad[data-expanded=false] { display: none; }
+  .workspace .panel-body { touch-action: pan-y pinch-zoom; }
+  .workspace .panel { max-height: 100%; }
+}
+@container (height < 500px) {
+  .workspace header { min-height: 38px; }
+  .workspace .stage[data-layout=command] .panel-body { max-height: 32cqh; }
+  .workspace .stage:is([data-layout=data],[data-layout=command]) .panel-title { min-height: 0; }
+  .workspace .stage:is([data-layout=data],[data-layout=command]) .composer { max-height: 46cqh; }
+  .workspace .draft { max-height: 18cqh; }
+  .workspace .session-line .params button, .workspace .session-line input { min-height: 38px; }
+}
 @media (max-height: 500px) {
-  .workspace:has(.stage:is([data-layout=data],[data-layout=command])) header { display: none; }
   .stage:is([data-layout=data],[data-layout=command]) .composer { max-height: 48dvh; }
 }

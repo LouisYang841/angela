@@ -417,6 +417,29 @@ export function Workspace({
   disconnect: ReactNode
 }) {
   const { screen, panel } = view
+  const workspace = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    const root = workspace.current
+    if (!viewport || !root) return
+    // Some keyboards resize only the visual viewport. Leave pinch zoom alone.
+    const sync = () => {
+      if (viewport.scale !== 1 || viewport.height >= window.innerHeight) {
+        root.style.removeProperty('height')
+        root.style.removeProperty('top')
+        return
+      }
+      root.style.height = `${viewport.height}px`
+      root.style.top = `${viewport.offsetTop}px`
+    }
+    sync()
+    viewport.addEventListener('resize', sync)
+    viewport.addEventListener('scroll', sync)
+    return () => {
+      viewport.removeEventListener('resize', sync)
+      viewport.removeEventListener('scroll', sync)
+    }
+  }, [])
   const modal = !!panel.id && screen.focus !== 'chat'
   const [filter, setFilter] = useState(false)
   useLayoutEffect(() => setFilter(false), [panel.id, panel.request_id])
@@ -445,6 +468,7 @@ export function Workspace({
   }, [modal, panel, keys.pending, press])
   return (
     <main
+      ref={workspace}
       className="workspace"
       onMouseDown={(e) => {
         if ((e.target as HTMLElement).closest('button')) e.preventDefault()

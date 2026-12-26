@@ -23,7 +23,7 @@ export function SessionCommand({ panel, pending, press, filter }: {
   const disabled = pending || !panel.request_id || !selected?.id || selected.disabled ||
     (confirming ? line.trim() !== remove : !valid)
   useLayoutEffect(() => {
-    field.current?.focus({ preventScroll: true })
+    if (matchMedia('(pointer: fine)').matches) field.current?.focus({ preventScroll: true })
   }, [])
   useLayoutEffect(() => { submitted.current = false }, [panel])
 
@@ -46,7 +46,7 @@ export function SessionCommand({ panel, pending, press, filter }: {
           {actions.map((op) => (
             <button key={op} aria-pressed={action === op} onClick={() => {
               setLine(`/sessions ${op} `)
-              field.current?.focus()
+              if (matchMedia('(pointer: fine)').matches) field.current?.focus()
             }}>{op}</button>
           ))}
           <button onClick={filter}>Filter</button>

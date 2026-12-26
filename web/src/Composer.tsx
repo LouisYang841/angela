@@ -332,7 +332,11 @@ export function Composer({
           )}
           {sending && <>
             <button className="slash-trigger" aria-label="Commands" title="Commands · Ctrl P"
-              onClick={() => { field.current?.focus(); press('p', { ctrl: true }) }}>/</button>
+              onClick={() => {
+                if (matchMedia('(pointer: coarse)').matches) field.current?.blur()
+                else field.current?.focus()
+                press('p', { ctrl: true })
+              }}>/</button>
             {actions}
           </>}
           {sending && (
