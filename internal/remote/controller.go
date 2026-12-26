@@ -94,7 +94,12 @@ type share struct {
 	paired   bool
 }
 
+// TerminalPreview is enabled only in dedicated local preview builds with -X.
+// A native frame may contain more than the structured chat projection.
+var TerminalPreview string
+
 type peer struct {
+	terminal   bool
 	generation uint64
 	cancel     context.CancelFunc
 	queue      chan Event
@@ -252,6 +257,11 @@ func (c *Controller) Connected(generation uint64) bool {
 	return p != nil && p.generation == generation
 }
 
+func (c *Controller) MirrorsTerminal(generation uint64) bool {
+	p := c.active.Load()
+	return p != nil && p.generation == generation && p.terminal
+}
+
 func (c *Controller) Accepts(d Delivery) bool {
 	p := c.active.Load()
 	return p != nil && p.generation == d.Generation && d.Epoch%2 == 1 && p.epoch.Load() == d.Epoch
@@ -353,7 +363,10 @@ func (s *share) servePeer(ch *secureChannel) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
 	c.next++
-	p := &peer{generation: c.next, cancel: cancel, queue: make(chan Event, queueLimit)}
+	p := &peer{
+		generation: c.next, cancel: cancel, queue: make(chan Event, queueLimit),
+		terminal: TerminalPreview == "local" && s.endpoint.scheme == "ws",
+	}
 	first := !s.paired
 	s.paired = true
 	previous := c.active.Swap(p)

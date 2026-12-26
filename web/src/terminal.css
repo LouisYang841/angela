@@ -1,0 +1,27 @@
+.terminal-view {
+  --bg: #101013; --ink: #ededf1; --surface: #19191e; --muted: #aaaabb;
+  --subtle: #27272f; --selected: #363645; --focus: #bebaff;
+  color-scheme: dark; background: var(--bg); color: var(--ink);
+  height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.terminal-view header { min-height: 44px; font: 12px var(--mono); padding: 0 10px; gap: 5px; }
+.terminal-view header strong { font-size: 15px; }
+.terminal-view header > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+.terminal-view header button { font-size: 12px; padding: 0 6px; color: var(--muted); }
+.terminal-surface { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 2px; }
+.terminal-surface > div { width: max-content; margin-inline: auto; }
+.terminal-view .xterm { line-height: normal; }
+.terminal-view .xterm .xterm-viewport { overflow: hidden; }
+.terminal-keys { flex: none; display: flex; gap: 3px; padding: 2px 6px; overflow-x: auto; scrollbar-width: thin; }
+.terminal-keys button { flex: 1 0 auto; color: var(--ink); font: 14px var(--mono); padding: 0 9px; }
+.terminal-keys button[aria-pressed=true] { color: var(--focus); }
+.terminal-input { max-height: 35dvh; overflow: auto; padding-inline: 8px; }
+.terminal-input[data-open=false] { height: 1px; overflow: hidden; padding: 0; }
+.terminal-input[data-open=false] :is(.controls,.draft,.shell-mode,.attachments) { display: none; }
+.terminal-input[data-open=false] .capture { height: 1px; }
+.terminal-input .actions { flex-wrap: wrap; }
+@media (max-height: 430px) {
+  .terminal-view header { min-height: 32px; }
+  .terminal-view header button { min-height: 32px; }
+}

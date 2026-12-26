@@ -62,7 +62,9 @@ type History = {
   next?: string
   status: 'loading' | 'ready' | 'error'
 }
+export type TerminalFrame = { rows: string[]; x: number; y: number }
 export type View = {
+  terminal?: TerminalFrame
   screen: Screen
   activity: string
   editor: Editor
@@ -77,6 +79,7 @@ type RemoteEvent = {
   kind: string
   payload: {
     paused?: boolean
+    terminal?: TerminalFrame | { rows: null }
     screen?: Screen
     activity?: string
     editor?: Editor
@@ -212,7 +215,10 @@ export function project(previous: Projection | undefined, event: RemoteEvent): P
   // NOTE: A key at the scroll boundary can be acknowledged without a viewport delta.
   const inputSeq = kind === 'key' || kind === 'wheel' ? seq : session?.inputSeq
   const activity = payload.activity ?? session?.activity ?? ''
-  return { seq, view: { screen, activity, editor, panel, viewport, history, inputSeq } }
+  const frame = payload.terminal ?? session?.terminal
+  const terminal = frame?.rows && frame.rows.length === screen.height && screen.width >= 2 &&
+    screen.width <= 400 && screen.height >= 2 && screen.height <= 150 ? frame : undefined
+  return { seq, view: { screen, activity, editor, panel, viewport, history, inputSeq, terminal } }
 }
 
 export type Modifiers = { ctrl?: boolean; alt?: boolean; shift?: boolean; super?: boolean }

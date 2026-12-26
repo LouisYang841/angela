@@ -40,15 +40,24 @@ type Event struct {
 	Payload Changes `json:"payload"`
 }
 
+// TerminalFrame contains a complete host-sized display, not a PTY stream.
+// An empty frame switches back to the structured client.
+type TerminalFrame struct {
+	Rows []string `json:"rows"`
+	X    int      `json:"x"`
+	Y    int      `json:"y"`
+}
+
 type Changes struct {
-	Paused   bool      `json:"paused,omitempty"`
-	Screen   *Screen   `json:"screen,omitempty"`
-	Activity *string   `json:"activity,omitempty"`
-	Editor   *Editor   `json:"editor,omitempty"`
-	Viewport *Viewport `json:"viewport,omitempty"`
-	History  *History  `json:"history,omitempty"`
-	Panel    *Panel    `json:"panel,omitempty"`
-	Input    *Controls `json:"input,omitempty"`
+	Terminal *TerminalFrame `json:"terminal,omitempty"`
+	Paused   bool           `json:"paused,omitempty"`
+	Screen   *Screen        `json:"screen,omitempty"`
+	Activity *string        `json:"activity,omitempty"`
+	Editor   *Editor        `json:"editor,omitempty"`
+	Viewport *Viewport      `json:"viewport,omitempty"`
+	History  *History       `json:"history,omitempty"`
+	Panel    *Panel         `json:"panel,omitempty"`
+	Input    *Controls      `json:"input,omitempty"`
 }
 
 type Input struct {
@@ -215,6 +224,9 @@ func (p Controls) validKey() bool {
 func (e Event) weight() int {
 	p := e.Payload
 	n := 512 + len(e.Kind)
+	if frame := p.Terminal; frame != nil {
+		n += stringsWeight(frame.Rows)
+	}
 	if s := p.Screen; s != nil {
 		n += len(s.SessionID) + len(s.HistoryCursor) + len(s.Page) + len(s.Focus) + len(s.PermissionMode)
 	}

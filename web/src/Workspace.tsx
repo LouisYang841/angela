@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Box,
   Check,
@@ -20,6 +20,7 @@ import { Composer } from './Composer'
 import { Menu } from './Menu'
 import type { Input, Panel, Press, Screen, Send, View } from './protocol'
 
+const TerminalView = lazy(() => import('./TerminalView'))
 const moveRetryMs = 1000
 
 function usePanelMovement({ panel, screen }: View, send: Send) {
@@ -389,11 +390,19 @@ export function Workspace({
   const { screen, panel } = view
   const modal = !!panel.id && screen.focus !== 'chat'
   const navigation = useChatNavigation(view, send)
-  const keys = usePanelKeys(view, navigation.send)
+  const keys = usePanelKeys(view, view.terminal ? send : navigation.send)
   const press = useCallback<Press>(
     (key, mods) => keys.send({ kind: 'key', payload: { key, ...mods } }),
     [keys.send],
   )
+  if (view.terminal) {
+    return (
+      <Suspense fallback={<main className="waiting">Opening terminal…{disconnect}</main>}>
+        <TerminalView key={screen.session_id} frame={view.terminal} view={view} host={host}
+          send={keys.send} pending={keys.pending} disconnect={disconnect} />
+      </Suspense>
+    )
+  }
   return (
     <main
       className="workspace"

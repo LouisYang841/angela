@@ -31,6 +31,7 @@ type remoteState struct {
 	editor     remote.Editor
 	panel      remote.Panel
 	viewport   remote.Viewport
+	frame      *remote.TerminalFrame
 	chat       remoteChatCache
 	history    remoteHistory
 }
@@ -201,13 +202,14 @@ func (m *UI) publishRemoteEvent(msg tea.Msg) {
 	}
 	_, attach := msg.(remote.Attach)
 	var e remote.Event
+	mirror := c.MirrorsTerminal(r.generation)
 	switch msg.(type) {
 	case spinner.TickMsg:
 		if r.paused {
 			return
 		}
 		e.Payload.Activity = m.remoteActivity(false)
-		if e.Payload.Activity == nil {
+		if e.Payload.Activity == nil && !mirror {
 			return
 		}
 		e.Kind = "result"
@@ -218,7 +220,7 @@ func (m *UI) publishRemoteEvent(msg tea.Msg) {
 		r.chat.advanceFrame()
 		r.history.advanceFrame()
 		e.Payload.Viewport = m.remoteViewport(false)
-		if e.Payload.Viewport == nil {
+		if e.Payload.Viewport == nil && !mirror {
 			return
 		}
 		e.Kind = "result"
@@ -247,10 +249,20 @@ func (m *UI) publishRemoteEvent(msg tea.Msg) {
 		default:
 			e.Payload = m.projectRemote(false, panel, draft)
 			e.Kind, e.Payload.Input = remoteEventKind(msg)
-			if e.Payload == (remote.Changes{}) && e.Kind != "paste" {
-				return
-			}
 		}
+	}
+	if mirror && !r.paused {
+		frame := m.remoteTerminalFrame()
+		if !reflect.DeepEqual(r.frame, frame) || e.Kind == "snapshot" {
+			e.Payload.Terminal = frame
+			if frame == nil {
+				e.Payload.Terminal = &remote.TerminalFrame{}
+			}
+			r.frame = frame
+		}
+	}
+	if e.Payload == (remote.Changes{}) && e.Kind != "paste" {
+		return
 	}
 	e.Seq = r.seq
 	if !attach {
