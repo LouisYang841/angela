@@ -238,7 +238,7 @@ export function Chat({
           <div className="welcome">
             <SquareTerminal className="mark" />
             <h1>What are we working on?</h1>
-            <p>Start a conversation or open a session from Actions.</p>
+            <p>Send a message or type <code>/sessions</code> to continue a conversation.</p>
           </div>
         ) : (
           <div className="messages">

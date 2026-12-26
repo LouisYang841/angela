@@ -97,7 +97,7 @@ function usePanelMovement({ panel, screen }: View, send: Send) {
   return { pending, moving, choose, navigate, horizontal }
 }
 
-function usePanelKeys(view: View, send: Send) {
+export function usePanelKeys(view: View, send: Send) {
   const { panel, screen } = view
   const movement = usePanelMovement(view, send)
   const [target, setTarget] = useState<{ request: string; index: number } | null>(null)

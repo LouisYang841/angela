@@ -66,9 +66,11 @@ func TestBrowserLink(t *testing.T) {
 		require.Equal(t, "https://naturalselect.github.io/angela/", u.String())
 	}
 
-	t.Cleanup(func() { webOrigin = pagesOrigin })
+	t.Cleanup(func() { webOrigin, webProject = pagesOrigin, "" })
 	webOrigin = "http://127.0.0.1:5173"
 	require.True(t, strings.HasPrefix(BrowserLink("ws://127.0.0.1:4567/ws#local-only"), webOrigin+"/#connect="))
+	webOrigin, webProject = "https://example.github.io", "angela"
+	require.True(t, strings.HasPrefix(BrowserLink("ws://127.0.0.1:4567/ws#local-only"), webOrigin+"/angela/#connect="))
 }
 
 func TestShareLifecycle(t *testing.T) {

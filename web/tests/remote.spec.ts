@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { expect, test, type Page } from '@playwright/test'
 import { chatRows, summarizeSteps } from '../src/rows'
+import { acceptedDraft, panelRows, queryFor } from '../src/commandData'
 import { parseLink, project, type HistoryPage, type Item, type Projection, type Screen } from '../src/protocol'
 
 const site = 'https://naturalselect.github.io/angela/'
@@ -304,6 +305,21 @@ test('history retries keep the pending cursor and ignore duplicate or stale page
   expect(overlap.view!.history!.status).toBe('ready')
 })
 
+test('command desk only submits acknowledged drafts in the same editor mode', () => {
+  const view = project(undefined, { seq: 1, kind: 'snapshot', payload: snapshot }).view!
+  const typed = { ...view, editor: { ...view.editor, draft: 'hello' } }
+  expect(acceptedDraft(typed, 'hello', 0)).toBe(true)
+  expect(acceptedDraft(typed, 'changed', 0)).toBe(false)
+  expect(acceptedDraft(typed, 'hello', 1)).toBe(false)
+  expect(acceptedDraft({ ...typed, panel: { ...typed.panel, id: 'permissions' } }, 'hello', 0)).toBe(false)
+  expect(acceptedDraft({ ...typed, editor: { ...typed.editor, shell_mode: true } }, 'hello', 0)).toBe(false)
+  const panel = { ...view.panel, id: 'session', options: [
+    { label: 'Group', disabled: true }, { id: 'x', label: 'same' }, { id: 'y', label: 'same' },
+  ] }
+  expect(panelRows(panel).map(row => [row.id, row.index])).toEqual([['x', 1], ['y', 2]])
+  expect(queryFor('/sessions delete same', panel)).toMatchObject({ op: 'delete', query: 'same' })
+})
+
 test('offline preview never pairs and discards its session on exit', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 })
   const sockets: string[] = []
@@ -311,8 +327,16 @@ test('offline preview never pairs and discards its session on exit', async ({ pa
   await openClient(page, site)
   const skip = page.getByRole('button', { name: /Skip pairing/ })
   await skip.click()
-  await expect(page.getByText('Preview · Offline')).toBeVisible()
-  await page.getByLabel('Terminal input').pressSequentially('offline example')
+  await expect(page.getByText('本地预览')).toBeVisible()
+  const input = page.getByLabel('Message or command')
+  await input.fill('offline example')
+  await page.getByRole('button', { name: 'Commands', exact: true }).click()
+  await page.locator('.suggestions button').filter({ hasText: '/sessions' }).click()
+  await page.locator('.objects button').nth(1).click()
+  await expect(page.locator('.objects')).toHaveCount(0)
+  await expect(input).toHaveValue(/\/sessions open /)
+  await page.getByLabel('Cancel', { exact: true }).click()
+  await expect(input).toHaveValue('offline example')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByText('offline example', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Exit preview' }).click()

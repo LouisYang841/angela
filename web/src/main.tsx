@@ -16,10 +16,10 @@ import {
 } from 'lucide-react'
 import { connect, type Connection } from './connection'
 import { parseLink, type View } from './protocol'
-import { Workspace } from './Workspace'
 import { initialPreview, previewInput, previewView } from './preview'
 import './style.css'
 import './terminal.css'
+import { CommandDesk } from './CommandDesk'
 
 const Scanner = lazy(() => import('./Scanner'))
 const site = new URL('.', window.location.href).href
@@ -189,7 +189,7 @@ function Pairing({
 function Preview({ exit }: { exit: () => void }) {
   const [state, setState] = useState(initialPreview)
   return (
-    <Workspace
+    <CommandDesk
       preview
       host="Local demo"
       view={previewView(state)}
@@ -261,7 +261,7 @@ function App() {
   )
   if (view)
     return (
-      <Workspace
+      <CommandDesk
         host={host}
         view={view}
         disconnect={disconnect}
