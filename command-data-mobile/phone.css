@@ -9,7 +9,13 @@ main, aside, #inputbox, #topic { min-width: 0; min-height: 0; }
 #choices button > *, #inventory div > * { min-width: 0; overflow-wrap: anywhere; }
 #objects button[aria-selected=true] small { color: var(--accent); }
 #send:disabled { opacity: .4; }
-#draft, #ghost { max-height: min(120px, calc(var(--visible,100dvh) * .22)); }
+/* First line, inline suggestion and prompt share a 22px centre. */
+#draft, #ghost { padding-block: 10px; line-height: 24px; max-height: max(44px,min(120px, calc(var(--visible,100dvh) * .22))); }
+.editor #prompt { position: relative; height: 44px; min-width: 0; padding: 0; justify-content: flex-start; align-items: center; }
+.editor #prompt svg { width: 20px; height: 24px; }
+.editor #prompt::before { content: ''; position: absolute; inset: 0 0 0 -14px; }
+.editor #send { height: 44px; padding: 0; line-height: 24px; }
+.asidehead, .palettehead { min-height: 32px; }
 #draft { overflow-y: auto; }
 #inputbox { min-height: 44px; }
 #ghost { white-space: pre-wrap; }
@@ -17,7 +23,7 @@ body.rail #ghost { bottom: auto; max-height: none; }
 body.rail #inputbox { min-height: var(--ghost-height,44px); }
 body.rail #draft { min-height: var(--ghost-height,44px); }
 @media (pointer: coarse), (max-width: 800px) {
-  button, #theme, #dismiss, #close, #send, #all { min-height: 44px; min-width: 44px; }
+  button, #theme, #send, #all { min-height: 44px; min-width: 44px; }
   #send { font-size: 23px; }
   #theme { font-size: 19px; }
   header { min-height: 48px; }

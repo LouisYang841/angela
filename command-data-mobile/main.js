@@ -46,6 +46,7 @@ function controls(){
  $('send').disabled=!!ctx && (ctx.data?!rows.length:!ctx.found.length);
  $('send').setAttribute('aria-label',ctx?.data?'确认选择':ctx?'选择命令':rename?'确认改名':'发送');
  $('slash').setAttribute('aria-expanded',String(!!ctx));
+ $('prompt').setAttribute('aria-label',ctx?'收起选单':'聚焦输入框');
 }
 const say=text=>$('notice').textContent=text;
 function size(){
@@ -73,7 +74,7 @@ function preview(){const item=rows[selected];$('mirror').textContent=input.value
  $('position').textContent=rows.length?`${selected+1} / ${rows.length}`:'0 / 0';
  if(item){
   input.setAttribute('aria-activedescendant','obj'+selected);
-  say(touch.matches?'滑动或点选目标 · 点输入区筛选 · ↵ 确认':'↑↓ 选对象 · Tab 补全 · Enter 提交 · Esc 取消');
+  say(touch.matches?'滑动选目标 · 点左侧 〉收起 · ↵ 确认':'↑↓ 选对象 · Tab 补全 · Enter 提交 · Esc 取消');
  }else{input.removeAttribute('aria-activedescendant');say('没有匹配的对象')}
  controls();size();
 }
@@ -117,7 +118,14 @@ input.onkeydown=e=>{if(e.isComposing||composing||e.keyCode===229)return;if(e.key
  else if(step&&ctx.found?.length){e.preventDefault();active=(active+step+ctx.found.length)%ctx.found.length;const bs=[...$('choices').children];bs.forEach((b,i)=>b.setAttribute('aria-selected',i===active));bs[active].scrollIntoView({block:'nearest'})}
  else if(e.key==='Tab'&&!e.shiftKey){if(ctx?.data&&rows.length){e.preventDefault();openCmd('/'+ctx.cmd+' '+(ctx.explicit?ctx.op+' ':'')+key(rows[selected]))}else if(ctx.found?.length){e.preventDefault();openCmd('/'+ctx.found[active].cmd)}}};
 document.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing){close();input.focus()}};
-$('cancelEdit').onclick=$('dismiss').onclick=$('close').onclick=()=>{close();returnFocus()};$('slash').onclick=()=>ctx||rename?close():openCmd('/');$('model').onclick=()=>openCmd('/model ');$('agent').onclick=()=>openCmd('/agent ');$('send').onclick=submit;
+function dismissMenu(){close();returnFocus()}
+$('cancelEdit').onclick=dismissMenu;
+$('prompt').onclick=()=>ctx?dismissMenu():input.focus({preventScroll:true});
+document.addEventListener('click',event=>{
+ if(!ctx || event.target.closest('button,textarea,summary,a,#pending'))return;
+ if(event.target.closest('#scroll,.palettehead,.asidehead')||event.target===list)dismissMenu();
+});
+$('slash').onclick=()=>ctx||rename?close():openCmd('/');$('model').onclick=()=>openCmd('/model ');$('agent').onclick=()=>openCmd('/agent ');$('send').onclick=submit;
 const approval=document.querySelector('.approve'),initial=approval.innerHTML;approval.onclick=e=>{if(e.target.tagName==='BUTTON')approval.textContent=e.target.textContent+' · 已模拟'};$('permission').onclick=()=>{approval.innerHTML=initial;close();say('仅模拟 · 刷新页面可恢复全部测试会话')};
 window.visualViewport?.addEventListener('resize',viewport);
 window.visualViewport?.addEventListener('scroll',viewport);
