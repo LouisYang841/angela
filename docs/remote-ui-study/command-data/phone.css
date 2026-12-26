@@ -5,6 +5,37 @@ main, aside, #inputbox, #topic { min-width: 0; min-height: 0; }
 #scroll, #choices, #objects { overscroll-behavior: contain; }
 #position { margin-left: auto; color: var(--dim); font: 12px var(--mono); }
 #cancelEdit { color: var(--accent); min-width: 44px; }
+/* Only the command trigger and contextual status remain below the prompt. */
+.demo-tag, #activity { font: 12px/1.6 var(--mono); color: var(--dim); }
+.demo-tag { letter-spacing: .08em; }
+header { min-height: 50px; }
+#topic { color: var(--dim); font-size: 13px; text-align: left; min-width: 0; justify-content: start; }
+#topic:hover, #usage:hover { color: var(--accent); }
+#ghost { z-index: 1; pointer-events: none; }
+#suffix { cursor: pointer; pointer-events: auto; }
+#suffix:empty { pointer-events: none; }
+#activity { padding-top: 18px; color: var(--accent); }
+#extra .answer label { margin-bottom: var(--near); }
+#extra .user { margin-bottom: 0; }
+#extra section { overflow-wrap: anywhere; }
+#extra p { line-height: 1.66; }
+#approval, .inline-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#approval { margin-left: auto; max-width: 100%; }
+#approval input { max-width: 100%; width: 14ch; font: 16px system-ui; color: var(--ink); background: transparent; padding: 6px 0; border: none; }
+#approval > span { overflow-wrap: anywhere; }
+.inline-actions button, #approval button:last-child { color: var(--accent); font-weight: 600; }
+#latest { position: absolute; right: 0; bottom: 100%; width: 44px; height: 44px; color: var(--accent); background: var(--bg); font-size: 20px; }
+#files { display: flex; overflow-x: auto; gap: 16px; }
+#files button { flex: none; max-width: 100%; overflow-wrap: anywhere; font: 12px var(--mono); color: var(--dim); }
+body.choosing .foot, body.renaming .foot { display: none; }
+body .foot { gap: 6px; font: 13px var(--mono); }
+.foot #slash { justify-content: start; min-width: 32px; }
+.foot .slash { font: 700 19px var(--mono); }
+.foot #usage { margin-left: auto; color: var(--dim); justify-content: end; }
+#send[aria-label='停止生成'] { font-size: 16px; }
+#choices button[aria-selected=true] { color: var(--accent); }
+#choices button span { text-align: left; }
+#notice:not(:empty) { padding-block: 2px; }
 #extra p { white-space: pre-wrap; }
 #choices button > *, #inventory div > * { min-width: 0; overflow-wrap: anywhere; }
 #objects button[aria-selected=true] small { color: var(--accent); }
@@ -23,9 +54,10 @@ body.rail #ghost { bottom: auto; max-height: none; }
 body.rail #inputbox { min-height: var(--ghost-height,44px); }
 body.rail #draft { min-height: var(--ghost-height,44px); }
 @media (pointer: coarse), (max-width: 800px) {
-  button, #theme, #send, #all { min-height: 44px; min-width: 44px; }
+  button, #send { min-height: 44px; min-width: 44px; }
   #send { font-size: 23px; }
-  #theme { font-size: 19px; }
+  body .foot #slash { min-width: 44px; justify-content: center; margin-left: -10px; }
+  #activity { padding-top: 12px; }
   header { min-height: 48px; }
   #sample summary { min-height: 44px; }
   #sample #tools { margin-block: 15px; padding-left: 0; }
@@ -93,7 +125,8 @@ body.rail #draft { min-height: var(--ghost-height,44px); }
   #model { font-size: 12px; }
   #palette[data-params=true] #choices button span { display: none; }
 }
-body.short header, body.short .foot { display: none; }
+body.short header { display: none; }
+body.short:not(.choosing):not(.renaming) .foot { display: flex; }
 body.short #objects { --row: 44px; }
 body.short #objects small { display: none; }
 body.short #choices { max-height: calc(var(--visible,100dvh) * .46); }
@@ -103,6 +136,19 @@ body.short #notice { display: none; }
 body.short #pending { max-height: 42px; overflow-y: auto; }
 body.short #palette .palettehead { margin: 0; }
 body.short #palette:not([data-params=true]) .palettehead { height: 36px; }
+/* Touch browsing is a free list, not a selection wheel. */
+@media (pointer: coarse), (max-width:630px) {
+  #objects { scroll-snap-type: none; scrollbar-width: thin; overflow-anchor: none; }
+  #objects > button { scroll-snap-align: none; height: auto; min-height: 52px; padding: 9px 8px 9px 0; flex-direction: row; gap: 12px; align-items: center; justify-content: space-between; color: var(--ink); }
+  #objects > button:first-child, #objects > button:last-child { margin-block: 0; }
+  #objects > button span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  #objects > button small { flex: none; font: 12px var(--mono); }
+  #objects > button[aria-current=true] small { color: var(--accent); }
+  #objects > button[aria-selected=true]:before { content: none; }
+  #objects > button:active { color: var(--accent); }
+  .asidehead { padding-block: 10px 8px; }
+  #position { margin-right: 8px; }
+}
 @media (orientation: landscape) and (min-width:631px) {
   html[data-look=c] body.rail #layout { flex-direction: row; }
   html[data-look=c] body.rail aside { flex: none; width: 38%; padding-top: 0; }
