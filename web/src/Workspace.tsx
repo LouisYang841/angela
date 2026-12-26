@@ -410,7 +410,9 @@ export function Workspace({
   view,
   send,
   disconnect,
+  preview = false,
 }: {
+  preview?: boolean
   host: string
   view: View
   send: Send
@@ -481,7 +483,7 @@ export function Workspace({
           {host}
         </span>
         <span className="activity" role="status" data-busy={screen.busy}>
-          {screen.busy ? 'Working' : 'Connected'}
+          {preview ? 'Preview · Offline' : screen.busy ? 'Working' : 'Connected'}
         </span>
         {screen.sandbox && <Box aria-label="Sandbox active" />}
         <span className="spacer" />

@@ -101,6 +101,8 @@ input[type=file] { position: absolute; inset: 0; opacity: 0; width: 100%; height
 .pairing p:not([role=alert]), .welcome p, .waiting p { color: var(--muted); }
 .pairing p { font-size: 15px; }
 .pairing > button { margin-top: 8px; }
+.pairing .preview-link { display: flex; margin: 12px auto 0; color: var(--ink); font-weight: 600; }
+.pairing .preview-link svg { width: 15px; }
 .tabs, .link-input { display: flex; padding: 4px; background: var(--subtle); border-radius: 14px; }
 .tabs { margin: 28px 0 16px; }
 .tabs button { flex: 1; white-space: nowrap; }

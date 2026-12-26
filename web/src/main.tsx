@@ -17,6 +17,7 @@ import {
 import { connect, type Connection } from './connection'
 import { parseLink, type View } from './protocol'
 import { Workspace } from './Workspace'
+import { initialPreview, previewInput, previewView } from './preview'
 import './style.css'
 import './terminal.css'
 
@@ -68,7 +69,9 @@ function Pairing({
   notice,
   setNotice,
   start,
+  preview,
 }: {
+  preview: () => void
   notice: string
   setNotice: (value: string) => void
   start: (pair: PairingLink) => void
@@ -174,19 +177,37 @@ function Pairing({
             <LockKeyhole /> End-to-end encrypted · Link not saved
           </small>
         </form>
+        <button type="button" className="preview-link" onClick={preview}>
+          Skip pairing · Preview <ArrowRight />
+        </button>
         <Guide />
       </section>
     </main>
   )
 }
 
+function Preview({ exit }: { exit: () => void }) {
+  const [state, setState] = useState(initialPreview)
+  return (
+    <Workspace
+      preview
+      host="Local demo"
+      view={previewView(state)}
+      send={input => setState(previous => previewInput(previous, input))}
+      disconnect={<button type="button" aria-label="Exit preview" onClick={exit}><X /> Exit</button>}
+    />
+  )
+}
+
 function App() {
+  const [preview, setPreview] = useState(false)
   const connection = useRef<Connection | null>(null)
   const [host, setHost] = useState('')
   const [view, setView] = useState<View | null>()
   const [notice, setNotice] = useState('')
 
   const start = useCallback((pair: PairingLink) => {
+    setPreview(false)
     setHost(pair.host)
     // NOTE: Commit the input target before the next browser key event.
     connection.current = connect(
@@ -207,6 +228,10 @@ function App() {
       const link = location.href
       history.replaceState(null, '', location.pathname + location.search)
       if (connection.current) return
+      if (new URL(link).hash === '#preview') {
+        setPreview(true)
+        return
+      }
       const pair = parseLink(link, site)
       if (pair) start(pair)
       else setNotice(invalidLink)
@@ -222,7 +247,8 @@ function App() {
     }
   }, [start])
 
-  if (!host) return <Pairing notice={notice} setNotice={setNotice} start={start} />
+  if (!host && preview) return <Preview exit={() => { setPreview(false); setNotice('') }} />
+  if (!host) return <Pairing notice={notice} setNotice={setNotice} start={start} preview={() => setPreview(true)} />
   const disconnect = (
     <button
       className="disconnect"

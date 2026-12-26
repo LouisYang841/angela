@@ -304,6 +304,23 @@ test('history retries keep the pending cursor and ignore duplicate or stale page
   expect(overlap.view!.history!.status).toBe('ready')
 })
 
+test('offline preview never pairs and discards its session on exit', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  const sockets: string[] = []
+  page.on('websocket', socket => sockets.push(socket.url()))
+  await openClient(page, site)
+  const skip = page.getByRole('button', { name: /Skip pairing/ })
+  await skip.click()
+  await expect(page.getByText('Preview · Offline')).toBeVisible()
+  await page.getByLabel('Terminal input').pressSequentially('offline example')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText('offline example', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Exit preview' }).click()
+  await skip.click()
+  await expect(page.getByText('offline example', { exact: true })).toHaveCount(0)
+  expect(sockets).toHaveLength(0)
+})
+
 test('mobile pairing screen keeps invalid links offline', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 })
   const sockets: string[] = []
