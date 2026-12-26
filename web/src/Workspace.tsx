@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import {
   Box,
   Check,
-  ChevronDown,
+  Menu as MenuIcon,
   ChevronRight,
   Command,
   Cpu,
@@ -10,12 +10,13 @@ import {
   Globe,
   History,
   Plus,
-  SquareTerminal,
+  MessagesSquare,
   Trash2,
   Unplug,
   X,
 } from 'lucide-react'
 import { Chat, useChatNavigation } from './Chat'
+import { useKeyboardViewport } from './Mobile'
 import { Composer } from './Composer'
 import { Menu } from './Menu'
 import type { Input, Panel, Press, Screen, Send, View } from './protocol'
@@ -356,7 +357,7 @@ function Actions({
     <Menu
       label="Actions"
       disabled={modal}
-      trigger={<>Actions <ChevronDown /></>}
+      trigger={<MenuIcon />}
       footer={
         <div className="details">
           <strong>{host}</strong>
@@ -388,6 +389,7 @@ export function Workspace({
 }) {
   const { screen, panel } = view
   const modal = !!panel.id && screen.focus !== 'chat'
+  useKeyboardViewport()
   const navigation = useChatNavigation(view, send)
   const keys = usePanelKeys(view, navigation.send)
   const press = useCallback<Press>(
@@ -402,7 +404,7 @@ export function Workspace({
       }}
     >
       <header>
-        <SquareTerminal className="brand" />
+        <Actions host={host} screen={screen} modal={modal} press={press} />
         <strong>Angela</strong>
         <span className="machine" title={host}>
           {host}
@@ -412,7 +414,14 @@ export function Workspace({
         </span>
         {screen.sandbox && <Box aria-label="Sandbox active" />}
         <span className="spacer" />
-        <Actions host={host} screen={screen} modal={modal} press={press} />
+        <button
+          aria-label="Open session list"
+          title="Sessions"
+          disabled={modal}
+          onClick={() => press('s', { ctrl: true })}
+        >
+          <MessagesSquare />
+        </button>
         {disconnect}
       </header>
       <div className="stage">
@@ -437,6 +446,7 @@ export function Workspace({
               />
             )}
             <Composer
+              key={screen.session_id}
               view={view}
               send={keys.send}
               press={press}

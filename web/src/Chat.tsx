@@ -1,12 +1,20 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, File, History, SquareTerminal } from 'lucide-react'
+import { ArrowDown, ArrowUp, Command, Cpu, File, History, SquareTerminal } from 'lucide-react'
 import { SafeMarkdown } from './SafeMarkdown'
 import { Steps } from './Steps'
 import { chatRows } from './rows'
 import { chatKeyAction } from './keyboard'
 import type { Item, MessagePage, Send, View } from './protocol'
 
-const Message = memo(function Message({ row, item, selected }: { row: string; item: Item; selected: boolean }) {
+const Message = memo(function Message({
+  row,
+  item,
+  selected,
+}: {
+  row: string
+  item: Item
+  selected: boolean
+}) {
   const { id, role, text, status, attachments } = item
   const author = role === 'assistant' ? 'Angela' : role === 'user' ? 'You' : role.replace('_', ' ')
   return (
@@ -207,7 +215,18 @@ export function Chat({
     } else if (follow && following) el.scrollTop = el.scrollHeight
     else if (!follow) el.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' })
     lastTop.current = el.scrollTop
-  }, [pages, items, follow, following, local, history?.status, modal, viewport.selected, screen.busy, view.activity])
+  }, [
+    pages,
+    items,
+    follow,
+    following,
+    local,
+    history?.status,
+    modal,
+    viewport.selected,
+    screen.busy,
+    view.activity,
+  ])
 
   return (
     <div className="conversation" inert={modal}>
@@ -238,7 +257,18 @@ export function Chat({
           <div className="welcome">
             <SquareTerminal className="mark" />
             <h1>What are we working on?</h1>
-            <p>Start a conversation or open a session from Actions.</p>
+            <p>Write a message or pick up where you left off.</p>
+            <div className="shortcuts">
+              <button onClick={() => send({ kind: 'key', payload: { key: 's', ctrl: true } })}>
+                <History /> Resume session
+              </button>
+              <button onClick={() => send({ kind: 'key', payload: { key: 'l', ctrl: true } })}>
+                <Cpu /> Choose model
+              </button>
+              <button onClick={() => send({ kind: 'key', payload: { key: 'p', ctrl: true } })}>
+                <Command /> Browse commands
+              </button>
+            </div>
           </div>
         ) : (
           <div className="messages">
@@ -259,7 +289,12 @@ export function Chat({
               </div>
             )}
             {pages && <EarlierMessages pages={pages} selected={selected} />}
-            <Messages items={items} selected={selected} working={follow && screen.busy} following={following} />
+            <Messages
+              items={items}
+              selected={selected}
+              working={follow && screen.busy}
+              following={following}
+            />
             {follow && view.activity && <div className="turn-activity">{view.activity}</div>}
           </div>
         )}

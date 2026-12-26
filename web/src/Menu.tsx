@@ -1,3 +1,4 @@
+import { TouchMenu, useTouch } from './Mobile'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
@@ -19,6 +20,13 @@ export function Menu({
   useLayoutEffect(() => {
     if (disabled) menu.current?.close()
   }, [disabled])
+  const touch = useTouch()
+  if (touch && !disabled)
+    return (
+      <TouchMenu label={label} trigger={trigger} footer={footer}>
+        {children}
+      </TouchMenu>
+    )
   return (
     <>
       <button

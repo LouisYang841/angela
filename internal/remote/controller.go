@@ -34,10 +34,15 @@ const pagesOrigin = "https://naturalselect.github.io"
 // NOTE: Override at link time for a client hosted at the origin root.
 var webOrigin = pagesOrigin
 
+// Optional project directory for a custom Pages origin, for example "angela".
+var webProject string
+
 func BrowserLink(link string) string {
 	base := webOrigin + "/"
 	if webOrigin == pagesOrigin {
 		base += "angela/"
+	} else if webProject != "" {
+		base += url.PathEscape(webProject) + "/"
 	}
 	// NOTE: The entire pairing link must stay out of the HTTP request.
 	fragment := url.URL{Fragment: link}

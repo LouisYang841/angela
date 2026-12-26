@@ -1409,3 +1409,62 @@ test('history restores after reconnect, paginates locally and ignores stale resp
     stop()
   }
 })
+
+test.describe('touch remote', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 740 } })
+
+  test('edit locally, review the host echo, and confirm separately', async ({ page, context }) => {
+    await context.grantPermissions(['local-network-access'], { origin: new URL(site).origin })
+    await openClient(page)
+    const { next, publish, stop } = startHost()
+    try {
+      await pair(page, Buffer.from(await next(), 'base64'), next)
+      publish('snapshot', snapshot)
+      const input = page.getByLabel('Message Angela', { exact: true })
+      await input.fill('检查 配对')
+      await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 3))
+      await page.keyboard.insertText('手机')
+      await expect(input).toHaveValue('检查手机配对')
+      await page.getByRole('button', { name: 'Actions' }).tap()
+      const sheet = page.getByRole('dialog', { name: 'Actions' })
+      await expect(sheet).toBeVisible()
+      await sheet.getByLabel('Close actions').tap()
+      await expect(sheet).toBeHidden()
+      await page.setViewportSize({ width: 320, height: 380 })
+      const review = page.getByRole('button', { name: 'Review', exact: true })
+      await expect(review).toBeInViewport({ ratio: 1 })
+      await review.tap()
+      expect(await next()).toEqual({ kind: 'key', payload: { key: 'extended', text: '检查手机配对' } })
+      await expect(review).toHaveCount(0)
+      publish('key', { editor: { ...snapshot.editor, draft: '检查手机配对', column: 6 } })
+      await expect(page.locator('.draft')).toHaveText('检查手机配对')
+      await page.getByRole('button', { name: 'Send', exact: true }).tap()
+      expect(await next()).toMatchObject({ kind: 'key', payload: { key: 'enter' } })
+      publish('key', { editor: snapshot.editor })
+      await expect(input).toHaveValue('')
+      const approval = {
+        id: 'permissions', request_id: 'approval', title: 'Review command', selected: 0,
+        options: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny' }],
+      }
+      publish('application', { screen: { ...screen, focus: 'dialog' }, panel: approval })
+      await page.getByRole('button', { name: 'Deny', exact: true }).tap()
+      expect(await next()).toMatchObject({ payload: { key: 'right', request_id: 'approval', option_id: 'allow' } })
+      const confirm = page.getByRole('button', { name: 'Confirm', exact: true })
+      await expect(confirm).toBeDisabled()
+      publish('key', { panel: { ...approval, selected: 1 } })
+      await confirm.tap()
+      expect(await next()).toMatchObject({ payload: { key: 'enter', request_id: 'approval', option_id: 'deny' } })
+      publish('application', snapshot)
+      await input.fill('private')
+      publish('session', { ...snapshot, screen: { ...screen, session_id: 'next' } })
+      await expect(input).toHaveValue('')
+      await page.getByRole('button', { name: 'Open session list' }).tap()
+      expect(await next()).toMatchObject({ kind: 'key', payload: { key: 's', ctrl: true } })
+      await page.getByLabel('Disconnect').tap()
+      await expect(page.getByLabel('Pairing link', { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
+    } finally {
+      stop()
+    }
+  })
+})

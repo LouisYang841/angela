@@ -13,6 +13,7 @@ import {
   Terminal,
 } from 'lucide-react'
 import { committedText, editingDraft, keyboardInput } from './keyboard'
+import { NativeDraft, useTouch } from './Mobile'
 import { Menu } from './Menu'
 import type { Press, Send, View } from './protocol'
 
@@ -41,8 +42,7 @@ function activeText({ screen, editor, panel }: View) {
       cursor: panel.cursor,
       choice,
       hint:
-        field?.label ??
-        (choice ? 'Choose an option, then press Enter' : 'Type to filter or use the arrow keys'),
+        field?.label ?? (choice ? 'Choose an option, then confirm' : 'Type to filter or use the arrow keys'),
     }
   }
   const lines = editor.draft.split('\n')
@@ -70,6 +70,10 @@ export function Composer({
   browseTerminal: () => void
 }) {
   const { panel, screen } = view
+  const touch = useTouch()
+  const [direct, setDirect] = useState(false)
+  const [local, setLocal] = useState('')
+  const [waiting, setWaiting] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const caret = useRef<HTMLSpanElement>(null)
@@ -93,6 +97,24 @@ export function Composer({
     : screen.supports_images
       ? ''
       : 'This model does not support images.'
+
+  // Keep unsubmitted text in this session only. Never turn a paste
+  // into an automatic Enter: the terminal may interpret a path or shell prefix.
+  const native = touch && !direct && editor && !panel.id && !shell && !text && !keys
+  useLayoutEffect(() => {
+    if (!waiting) return
+    // A long commit may arrive in multiple 1 KiB updates.
+    if (text === local || !local.startsWith(text) || shell || !editor || panel.id) {
+      setWaiting(false)
+      if (text === local) setLocal('')
+      return
+    }
+    const timer = setTimeout(() => {
+      setWaiting(false)
+      setError('Draft not fully confirmed. Review the terminal before continuing.')
+    }, 6000)
+    return () => clearTimeout(timer)
+  }, [waiting, text, shell, editor, panel.id, local])
 
   const focus = draft ? 'editor' : screen.focus
   const target = draft ? undefined : panel
@@ -129,9 +151,9 @@ export function Composer({
   }, [])
   const pressEnter = useCallback(
     (shift = false) => {
-      if (!images.current) press('enter', shift ? { shift: true } : undefined)
+      if (!images.current && !waiting) press('enter', shift ? { shift: true } : undefined)
     },
-    [press],
+    [press, waiting],
   )
   useLayoutEffect(() => {
     const el = field.current!
@@ -147,7 +169,7 @@ export function Composer({
   }, [pressEnter])
 
   function onKey(e: KeyboardEvent) {
-    if (composing.current) return
+    if (composing.current || waiting) return
     if (e.key === 'F6') {
       field.current?.blur()
       return
@@ -219,6 +241,17 @@ export function Composer({
         selected?.disabled ||
         (completing && !selected?.id) ||
         (panel.id === 'commands' && !selected)))
+  function stage() {
+    if (waiting || !local.trim()) return
+    if (local.includes('\0') || new TextEncoder().encode(local).length > 60 * 1024) {
+      setError('Use plain text up to 60 KiB.')
+      return
+    }
+    setWaiting(true)
+    setError('')
+    if (/\p{Cc}/u.test(local)) inputText(local, 'paste')
+    else inputText(local, 'composition')
+  }
   return (
     <div className="composer" data-browsing={browsing}>
       {shell && (
@@ -235,7 +268,21 @@ export function Composer({
       {reading && <p role="status">Reading PNG…</p>}
       {error && <p role="alert">{error}</p>}
       {selectionPending && !completing && <p role="status">Waiting for selection. Choose again to retry.</p>}
-      <div className="capture" data-choice={choice}>
+      {native && <NativeDraft value={local} change={setLocal} locked={waiting} />}
+      {native && local && (
+        <small className="review-note">
+          {local.includes('\n')
+            ? 'Paste into the terminal for review.'
+            : 'Review the terminal draft before sending.'}
+        </small>
+      )}
+      {!native && local && !modal && !waiting && (
+        <small className="review-note">
+          Local draft kept
+          <button onClick={() => setLocal('')}>Discard</button>
+        </small>
+      )}
+      <div className="capture" data-choice={choice} hidden={native}>
         <div className="draft">
           {chars.slice(0, cursor).join('')}
           <span className="composing">{composition}</span>
@@ -303,6 +350,17 @@ export function Composer({
             </button>
           ) : (
             <Menu label="More options" trigger={<Plus />}>
+              {touch && sending && !text && (
+                <button
+                  disabled={waiting}
+                  onClick={() => {
+                    setKeys(false)
+                    setDirect(!direct)
+                  }}
+                >
+                  <Keyboard /> {direct ? 'Phone keyboard' : 'Type directly in terminal'}
+                </button>
+              )}
               {sending && (
                 <button
                   title={imageUnavailable}
@@ -349,8 +407,14 @@ export function Composer({
           )}
           {(modal || browsing) && (
             <>
-              <button onClick={() => press('esc')}>Esc</button>
-              <button disabled={completing && disabled} onClick={() => press('tab')}>
+              <button hidden={touch && panel.id === 'permissions'} onClick={() => press('esc')}>
+                Esc
+              </button>
+              <button
+                hidden={touch && panel.id === 'permissions'}
+                disabled={completing && disabled}
+                onClick={() => press('tab')}
+              >
                 Tab
               </button>
             </>
@@ -361,28 +425,38 @@ export function Composer({
               {enter}
             </span>
           )}
-          <button
-            className={sending ? 'primary send' : 'primary'}
-            aria-label={sending ? 'Send' : undefined}
-            disabled={disabled || reading}
-            onClick={() => pressEnter()}
-          >
-            {completing ? (
-              <>
-                <CornerDownLeft /> Insert
-              </>
-            ) : shell ? (
-              <>
-                <Terminal /> Run
-              </>
-            ) : sending ? (
-              <ArrowUp />
-            ) : (
-              <>
-                <CornerDownLeft /> Enter
-              </>
-            )}
-          </button>
+          {native && (local || !count) ? (
+            <button
+              className="primary stage-it"
+              disabled={reading || waiting || !local.trim()}
+              onClick={stage}
+            >
+              {waiting ? 'Waiting…' : 'Review'} <ArrowUp />
+            </button>
+          ) : (
+            <button
+              className={sending ? 'primary send' : 'primary'}
+              aria-label={sending ? 'Send' : undefined}
+              disabled={disabled || reading || waiting}
+              onClick={() => pressEnter()}
+            >
+              {completing ? (
+                <>
+                  <CornerDownLeft /> Insert
+                </>
+              ) : shell ? (
+                <>
+                  <Terminal /> Run
+                </>
+              ) : sending ? (
+                <ArrowUp />
+              ) : (
+                <>
+                  <CornerDownLeft /> {touch && panel.id === 'permissions' ? 'Confirm' : 'Enter'}
+                </>
+              )}
+            </button>
+          )}
         </div>
         {(keys || modal) && (
           <div className="keypad" data-expanded={keys || panel.id === 'question'}>
