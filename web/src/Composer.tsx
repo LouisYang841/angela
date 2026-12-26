@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
@@ -62,7 +62,9 @@ export function Composer({
   press,
   selectionPending,
   browseTerminal,
+  actions,
 }: {
+  actions: ReactNode
   view: View
   send: Send
   press: Press
@@ -210,6 +212,12 @@ export function Composer({
   }
   const selected = panel.options?.[panel.selected]
   const enter = selected?.label
+  const prefix = !browsing && !shell && (
+    panel.id === 'commands' ? '/' :
+    panel.id === 'session' ? (panel.title === 'Rename session' ? '/sessions rename ' : '/sessions ') :
+    panel.id === 'models' ? '/model ' : panel.id === 'agents' ? '/agent ' :
+    panel.id === 'variants' ? '/variant ' : panel.id === 'sub-sessions' ? '/subs ' : ''
+  )
   const modal = !!panel.id && !browsing
   const sending = editor && !shell && !modal
   const disabled =
@@ -236,7 +244,7 @@ export function Composer({
       {error && <p role="alert">{error}</p>}
       {selectionPending && !completing && <p role="status">Waiting for selection. Choose again to retry.</p>}
       <div className="capture" data-choice={choice}>
-        <div className="draft">
+        <div className="draft" data-prefix={prefix || undefined}>
           {chars.slice(0, cursor).join('')}
           <span className="composing">{composition}</span>
           <span className="caret" ref={caret} />
@@ -322,6 +330,11 @@ export function Composer({
               )}
             </Menu>
           )}
+          {sending && <>
+            <button className="slash-trigger" aria-label="Commands" title="Commands · Ctrl P"
+              onClick={() => { field.current?.focus(); press('p', { ctrl: true }) }}>/</button>
+            {actions}
+          </>}
           {sending && (
             <input
               hidden

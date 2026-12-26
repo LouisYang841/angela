@@ -1,0 +1,115 @@
+/* The paired workspace has its own palette. Keep pairing and system dialogs independent. */
+.workspace {
+  --bg: #fbfbfd; --ink: #23242d; --muted: #626579; --accent: #5855b7;
+  --surface: var(--bg); --line: #e2e3ec; --subtle: #f0f1f7; --selected: #e7e8f5;
+  --primary: var(--accent); --primary-hover: #464392; --on-primary: #fff;
+  --focus: var(--accent); --turn: 36px; --group: 20px; --paragraph: 12px;
+  --measure: min(780px, 100% - 2 * var(--gutter));
+  background: var(--bg); color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  .workspace {
+    --bg: #090909; --ink: #eaeae1; --muted: #abab9e; --accent: #79b8ff;
+    --subtle: #171717; --line: #333; --selected: #252525; --on-primary: #090909;
+    --primary-hover: #a2cdff;
+  }
+}
+.workspace header, .workspace .activity, .workspace .tool, .workspace .step-summary,
+.workspace .permission, .workspace .shell-mode { font-family: var(--mono); }
+.workspace header { padding-inline: var(--gutter); min-height: 52px; }
+.workspace header strong { letter-spacing: -.04em; }
+.workspace .brand, .workspace .activity[data-busy=true] { color: var(--accent); }
+.workspace .conversation { min-width: 0; }
+.workspace .messages { line-height: 1.66; }
+.workspace .messages > * + * { margin-block-start: var(--group); }
+.workspace .messages > .user, .workspace .messages > .user + * { margin-block-start: var(--turn); }
+.workspace .messages > :first-child { margin-block-start: 0; }
+.workspace .messages > .steps + .assistant { margin-block-start: var(--group); }
+.workspace .user { background: none; margin-left: 0; width: auto; max-width: none; padding: 0; border-radius: 0; }
+.workspace .user::before, .workspace .assistant::before {
+  display: block; margin-bottom: 4px; font: 700 13px/1.45 var(--mono); content: '> You';
+}
+.workspace .assistant::before { content: 'λ Angela'; color: var(--accent); }
+.workspace .assistant + .assistant::before { display: none; }
+.workspace .prose p { margin-block: 0; }
+.workspace .prose p + p { margin-top: var(--paragraph); }
+.workspace .step-list { border: none; padding-left: 14px; margin: 6px 0 0; }
+.workspace .tool { font-weight: 700; gap: 8px; min-height: 26px; }
+.workspace .tool + .tool { margin-top: 4px; }
+.workspace .tool[data-status=success] svg, .workspace .step-summary { color: var(--accent); }
+.workspace .tool code { margin-block: 2px 6px; border-radius: 0; }
+.workspace .dock .composer { background: none; padding: 0; border: none; border-radius: 0; display: block; }
+.workspace .dock .composer .controls { display: block; }
+.workspace .dock .composer .actions { display: flex; flex-wrap: wrap; }
+.workspace .dock .composer .spacer { display: block; }
+.workspace .dock .actions .send, .workspace .slash-trigger { color: var(--accent); background: none; font: bold 18px var(--mono); }
+.workspace .actions button { border-radius: 4px; }
+.workspace .dock .actions .send:hover { background: var(--subtle); }
+.workspace .capture { display: flex; align-items: baseline; gap: 10px; }
+.workspace .capture::before { content: '〉'; font: bold 18px var(--mono); color: var(--accent); }
+.workspace .capture .draft { min-width: 0; flex: 1; padding-inline: 0; }
+.workspace .draft[data-prefix]::before { content: attr(data-prefix); font: 700 15px var(--mono); color: var(--accent); }
+.workspace .dock { padding-top: 10px; }
+.workspace .keypad { border: 0; gap: 4px; padding: 0; }
+.workspace .keypad button { background: none; font-family: var(--mono); }
+
+/* Commands share the editor column. Data uses a temporary column to its left. */
+.stage:is([data-layout=command],[data-layout=data]) {
+  display: grid; grid-template-rows: minmax(0,1fr) auto; grid-template-columns: minmax(0,1fr);
+  padding-bottom: max(12px,env(safe-area-inset-bottom));
+}
+.stage:is([data-layout=command],[data-layout=data]) :is(.overlay,.panel) { display: contents; }
+.stage:is([data-layout=command],[data-layout=data]) .conversation { grid-area: 1 / 1; }
+.stage:is([data-layout=command],[data-layout=data]) .composer {
+  display: flex; flex-direction: column; width: var(--measure); margin-inline: auto;
+  grid-area: 2 / 1; max-height: 44dvh; overflow: auto; min-width: 0;
+}
+.stage:is([data-layout=command],[data-layout=data]) .panel .capture { box-shadow: none; margin: 0; }
+.stage:is([data-layout=command],[data-layout=data]) .controls { border: none; padding: 0; }
+.stage:is([data-layout=command],[data-layout=data]) .actions { padding: 0; flex-wrap: wrap; }
+.stage:is([data-layout=command],[data-layout=data]) .panel-title { padding: 0; gap: 6px; }
+.stage:is([data-layout=command],[data-layout=data]) .panel-title h2 { font: 700 14px var(--mono); }
+.stage:is([data-layout=command],[data-layout=data]) .panel-body { padding: 0; order: initial; }
+.stage:is([data-layout=command],[data-layout=data]) .option { padding: 5px 20px; position: relative; border-radius: 0; }
+.stage:is([data-layout=command],[data-layout=data]) .option[aria-current=true] { background: none; color: var(--accent); font-weight: 700; }
+.stage:is([data-layout=command],[data-layout=data]) .option[aria-current=true]::before {
+  content: '›'; position: absolute; left: 2px; color: var(--accent); font: 700 18px var(--mono);
+}
+.stage[data-layout=command] { grid-template-rows: minmax(0,1fr) auto minmax(0,auto) auto; }
+.stage[data-layout=command] :is(.panel-title,.panel-body) { width: var(--measure); margin-inline: auto; }
+.stage[data-layout=command] .panel-title { grid-row: 2; }
+.stage[data-layout=command] .panel-body { grid-row: 3; max-height: 34dvh; }
+.stage[data-layout=command] .composer { grid-row: 4; }
+.stage[data-layout=data] {
+  grid-template-columns: clamp(240px,27vw,360px) minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto;
+}
+.stage[data-layout=data] .conversation { grid-area: 1 / 2 / 3; }
+.stage[data-layout=data] .panel-title { grid-area: 1 / 1; margin-left: var(--gutter); }
+.stage[data-layout=data] .panel-body { grid-area: 2 / 1 / 4; margin-left: var(--gutter); }
+.stage[data-layout=data] .composer { grid-area: 3 / 2; }
+.stage[data-layout=data] .option-text { flex-direction: column; align-items: stretch; gap: 2px; overflow-wrap: anywhere; }
+.stage[data-layout=data] .option-text small { width: auto; }
+.session-line .params { display: flex; flex-wrap: wrap; }
+.session-line .params button { font: 14px var(--mono); padding-inline: 8px; }
+.session-line .params button[aria-pressed=true] { color: var(--accent); font-weight: bold; background: none; }
+.session-line .draft { white-space: normal; font-family: var(--mono); }
+.session-line input { background: none; padding: 0; border: none; font: 16px var(--mono); max-width: 100%; }
+.session-line .chosen { color: var(--accent); white-space: normal; overflow-wrap: anywhere; }
+.session-line .hint { font-size: 12px; }
+.session-line .primary { color: var(--accent); background: none; }
+@media (max-width: 740px) {
+  .workspace { --turn: 30px; --group: 17px; --paragraph: 10px; }
+  .workspace .machine { display: none; }
+  .stage[data-layout=data] { grid-template-columns: minmax(0,1fr); }
+  .stage[data-layout=data] .conversation { visibility: hidden; grid-area: 1 / 1 / 3; }
+  .stage[data-layout=data] .panel-body { grid-area: 2 / 1; margin-inline: var(--gutter); }
+  .stage[data-layout=data] .composer { grid-area: 3 / 1; }
+  .session-line .hint { display: none; }
+  .workspace .actions { gap: 0; }
+  .workspace .dock .permission { flex: 0 1 auto; max-width: calc(100% - 182px); }
+}
+@media (max-height: 500px) {
+  .workspace:has(.stage:is([data-layout=data],[data-layout=command])) header { display: none; }
+  .stage:is([data-layout=data],[data-layout=command]) .composer { max-height: 48dvh; }
+}

@@ -18,6 +18,7 @@ import { connect, type Connection } from './connection'
 import { parseLink, type View } from './protocol'
 import { Workspace } from './Workspace'
 import './style.css'
+import './terminal.css'
 
 const Scanner = lazy(() => import('./Scanner'))
 const site = new URL('.', window.location.href).href
