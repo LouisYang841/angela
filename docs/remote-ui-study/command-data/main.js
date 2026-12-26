@@ -24,30 +24,74 @@ let serial=0;const session=name=>({id:++serial,name,draft:'',messages:[],scroll:
 const data={sessions,model:['GPT-6.3 Astra','GPT-6.2 Sol','GPT-6 Luna'],agent:['Coder','Explore','General','Plan','Co-design','Deep-research'],files:['web/src/Composer.tsx','web/src/Workspace.tsx','web/src/style.css','internal/remote/messages.go'],skills:['engineering-brutalism','semantic-oop-design'],subs:['审查交互','检查键盘事件'],variant:['low','medium','high'],mcp:['docs','workspace'],custom:['review-ui','check-build'],prompts:['summarize-changes','review-diff']};
 const params={sessions:[['open','打开'],['rename','改名'],['delete','删除']],subs:[['open','打开'],['stop','停止']],model:[['use','使用']],agent:[['use','使用']],files:[['mention','引用']],skills:[['mention','引用']]};
 const defaults={sessions:'open',model:'use',agent:'use',files:'mention',skills:'mention',subs:'open'};
-const draftState={};let saved=null,ctx=null,rows=[],selected=0,active=0,pending=null,timer,rename=null,composing=false,frame;
+const touch=matchMedia('(pointer: coarse), (max-width: 630px)');
+let saved=null,ctx=null,rows=[],selected=0,active=0,pending=null,timer,rename=null,composing=false,frame;
+function returnFocus(){
+ if(touch.matches)input.blur();else input.focus({preventScroll:true});
+}
+function viewport(){
+ const v=window.visualViewport;
+ if(v && v.scale!==1)return;
+ const h=Math.round(v?.height||window.innerHeight);
+ root.style.setProperty('--visible',h+'px');
+ root.style.setProperty('--top',(v?.offsetTop||0)+'px');
+ document.body.classList.toggle('short',h<465);
+ size();
+}
+function controls(){
+ const editing=!!rename||!!pending;
+ $('cancelEdit').hidden=!editing||!!ctx;
+ document.body.classList.toggle('renaming',!!rename);
+ $('send').textContent=ctx||rename?'↵':'↑';
+ $('send').disabled=!!ctx && (ctx.data?!rows.length:!ctx.found.length);
+ $('send').setAttribute('aria-label',ctx?.data?'确认选择':ctx?'选择命令':rename?'确认改名':'发送');
+ $('slash').setAttribute('aria-expanded',String(!!ctx));
+}
 const say=text=>$('notice').textContent=text;
-function size(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,104)+'px'}
-function clearPending(){clearTimeout(timer);pending=null;$('pending').hidden=true}
-function reset(){ctx=null;rename=null;rows=[];document.body.classList.remove('rail');$('palette').hidden=true;$('suffix').textContent='';$('mirror').textContent='';input.removeAttribute('aria-activedescendant');cancelAnimationFrame(frame)}
+function size(){
+ input.style.height='auto';input.style.height=Math.min(input.scrollHeight,104)+'px';
+ const box=$('inputbox');box.style.removeProperty('--ghost-height');
+ if(ctx?.data && $('suffix').textContent){
+  const limit=Math.max(44,Math.min(104,Math.floor((window.visualViewport?.height||window.innerHeight)*.22)));
+  box.style.setProperty('--ghost-height',Math.min(limit,Math.max(44,$('ghost').scrollHeight))+'px');
+ }
+ $('ghost').scrollTop=input.scrollTop;
+}
+function clearPending(){clearTimeout(timer);pending=null;$('pending').hidden=true;controls()}
+function reset(){ctx=null;rename=null;rows=[];document.body.classList.remove('rail');$('palette').hidden=true;$('suffix').textContent='';$('mirror').textContent='';input.removeAttribute('aria-activedescendant');cancelAnimationFrame(frame);controls()}
 function close(restore=true){reset();clearPending();if(restore&&saved){input.value=saved.value;input.setSelectionRange(saved.start,saved.end)}saved=null;size();say('')}
-function openCmd(value){if(!saved)saved={value:input.value,start:input.selectionStart,end:input.selectionEnd};input.value=value;parse();input.focus()}
+function openCmd(value){
+ if(!saved)saved={value:input.value,start:input.selectionStart,end:input.selectionEnd};
+ input.value=value;input.setSelectionRange(value.length,value.length);parse();returnFocus()
+}
 function show(s){current=s;$('topic').textContent=s.name;$('sample').hidden=s!==example;$('extra').replaceChildren(...s.messages.map(t=>el('p',t)));input.value=s.draft;size();$('scroll').scrollTop=s.scroll}
-function go(s){close();current.draft=input.value;current.scroll=$('scroll').scrollTop;full(false);show(s);input.focus()}
+function go(s){close();current.draft=input.value;current.scroll=$('scroll').scrollTop;full(false);show(s);returnFocus()}
 function key(s){return typeof s==='string'?s:s.name}
 function preview(){const item=rows[selected];$('mirror').textContent=input.value;const name=item?key(item):'';const q=ctx.query;
  $('suffix').textContent=!item?'':q&&!name.toLowerCase().startsWith(q.toLowerCase())?' → '+name:(/\s$/.test(input.value)||q?'':' ')+name.slice(q.length);
- for(const [i,b] of [...list.children].entries())b.setAttribute('aria-selected',i===selected);if(item){input.setAttribute('aria-activedescendant','obj'+selected);say('↑↓ 选对象 · Tab 补全 · Enter 提交 · Esc 取消')}else{input.removeAttribute('aria-activedescendant');say('没有匹配的对象')}
+ for(const [i,b] of [...list.children].entries())b.setAttribute('aria-selected',i===selected);
+ $('position').textContent=rows.length?`${selected+1} / ${rows.length}`:'0 / 0';
+ if(item){
+  input.setAttribute('aria-activedescendant','obj'+selected);
+  say(touch.matches?'滑动或点选目标 · 点输入区筛选 · ↵ 确认':'↑↓ 选对象 · Tab 补全 · Enter 提交 · Esc 取消');
+ }else{input.removeAttribute('aria-activedescendant');say('没有匹配的对象')}
+ controls();size();
 }
 function center(){if(!ctx?.data||!list.children.length)return;const h=list.children[0].offsetHeight;list.style.setProperty('--gap',Math.max(0,(list.clientHeight-h)/2)+'px');list.scrollTop=h*selected}
 new ResizeObserver(center).observe(list);
 list.onscroll=()=>{if(!ctx?.data||!rows.length)return;const n=Math.min(rows.length-1,Math.max(0,Math.round(list.scrollTop/list.children[0].offsetHeight)));if(n!==selected){selected=n;preview()}};
 function objects(){const {cmd,op,query}=ctx;document.body.classList.add('rail');$('kind').textContent='/'+cmd+'  '+op;
  rows=data[cmd].filter(o=>key(o).toLowerCase().includes(query.toLowerCase()));selected=Math.max(0,rows.findIndex(o=>o===pending?.target||(!pending&&o===current)));if(query){const exact=rows.findIndex(o=>key(o)===query);if(exact>=0)selected=exact}
- list.replaceChildren();rows.forEach((item,i)=>{const b=el('button','');b.id='obj'+i;b.setAttribute('role','option');b.append(el('span',key(item)),el('small',item.id?'#'+item.id+(item===current?' · 当前':''):cmd));b.onmousedown=e=>e.preventDefault();b.onclick=()=>{selected=i;center();preview();input.focus()};list.append(b)});center();preview();frame=requestAnimationFrame(center)
+ list.replaceChildren();rows.forEach((item,i)=>{const b=el('button','');b.id='obj'+i;b.setAttribute('role','option');b.append(el('span',key(item)),el('small',item.id?'#'+item.id+(item===current?' · 当前':''):cmd));b.onmousedown=e=>e.preventDefault();b.onclick=()=>{selected=i;center();preview();returnFocus()};list.append(b)});center();preview();frame=requestAnimationFrame(center)
 }
-function options(items,paramsMode=false){const box=$('choices');box.replaceChildren();$('palette').hidden=!items.length;$('palette').dataset.params=paramsMode;$('heading').textContent='命令 · 原型映射';active=0;
+function options(items,paramsMode=false){const box=$('choices');box.replaceChildren();box.scrollTop=0;$('palette').hidden=paramsMode&&!items.length;$('palette').dataset.params=paramsMode;$('heading').textContent=items.length?`命令 · ${items.length}`:'无匹配命令';active=0;controls();
  items.forEach(([key,title,run,shortcut],i)=>{const b=el('button','');b.append(el('code',key),el('span',title),el('kbd',shortcut||''));b.setAttribute('aria-selected',paramsMode?ctx.op===key:i===0);b.onmousedown=e=>e.preventDefault();b.onclick=run;box.append(b)})}
-function setOp(op){openCmd('/'+ctx.cmd+' '+op+' ')}
+function setOp(op){
+ const target=rows[selected];
+ openCmd('/'+ctx.cmd+' '+op+' ');
+ const i=rows.indexOf(target);
+ if(i>=0){selected=i;preview();center()}
+}
 function parse(){size();if(rename||composing)return;reset();say('');const text=input.value;if(!text.startsWith('/')){if(text&&pending)clearPending();if(!text&&saved)close();else saved=null;return}
  if(!saved)saved={value:'',start:0,end:0};const match=text.match(/^\/(\S*)(?:\s+([\s\S]*))?$/);if(!match)return;const cmd=match[1].toLowerCase(),tail=match[2]||'';
  if(Object.hasOwn(data,cmd)){
@@ -59,19 +103,23 @@ function parse(){size();if(rename||composing)return;reset();say('');const text=i
 function run(c){if(!c)return;if(Object.hasOwn(data,c.cmd))return openCmd('/'+c.cmd+' ');if(c.cmd==='new'){const s=session('新会话 '+(serial+1));sessions.unshift(s);go(s);return}close();if(c.cmd==='theme')$('theme').click();else if(c.cmd==='inventory')full(true);else say('仅展示入口 · '+c.name+' · 未执行')}
 function remove(item){
  if(!pending||pending.target!==item||Date.now()>pending.until){clearPending();pending={target:item,until:Date.now()+30000};$('pending').hidden=false;$('pending').textContent=`删除「${item.name}」 #${item.id} · 30 秒内再次输入 /sessions delete 并选同一会话 · Esc 取消`;
- timer=setTimeout(()=>{clearPending();say('删除请求已过期')},30000);reset();input.value='';size();say('不会删除真实会话');input.focus();return}
- const i=sessions.indexOf(item);if(i<0)return close();sessions.splice(i,1);close();if(!sessions.length)sessions.push(session('新会话'));if(current===item)show(sessions[0]);say('已移除模拟会话 · '+item.name);input.focus()
+ timer=setTimeout(()=>{clearPending();say('删除请求已过期')},30000);reset();input.value='';size();say('不会删除真实会话');returnFocus();return}
+ const i=sessions.indexOf(item);if(i<0)return close();sessions.splice(i,1);close();if(!sessions.length)sessions.push(session('新会话'));if(current===item)show(sessions[0]);say('已移除模拟会话 · '+item.name);returnFocus()
 }
 function submit(){if(composing)return;if(rename){if(!input.value.trim())return;rename.name=input.value.trim();$('topic').textContent=current.name;close();return}
- if(ctx?.data){const item=rows[selected];if(!item)return;const {cmd,op}=ctx;if(cmd==='sessions'){if(op==='delete')return remove(item);if(op==='rename'){reset();clearPending();rename=item;input.value=item.name;input.select();say('输入新标题 · Enter 保存 · Esc 取消');return}return go(item)}
- close();if(cmd==='agent')$('agent').textContent=item;else if(cmd==='model')$('model').textContent=item+' ⌄';else if(cmd==='files'||cmd==='skills'){input.value+=(cmd==='files'?'#':'&')+item+' ';size()}else say(`模拟选择 · ${op} ${item} · 未执行`);input.focus();return}
+ if(ctx?.data){const item=rows[selected];if(!item)return;const {cmd,op}=ctx;if(cmd==='sessions'){if(op==='delete')return remove(item);if(op==='rename'){reset();clearPending();rename=item;input.value=item.name;controls();size();input.focus();input.select();say(touch.matches?'输入新标题 · ↵ 保存':'输入新标题 · Enter 保存 · Esc 取消');return}return go(item)}
+ close();if(cmd==='agent')$('agent').textContent=item;else if(cmd==='model')$('model').textContent=item+' ⌄';else if(cmd==='files'||cmd==='skills'){input.value+=(cmd==='files'?'#':'&')+item+' ';size()}else say(`模拟选择 · ${op} ${item} · 未执行`);returnFocus();return}
  if(ctx)return run(ctx.found[active]);if(!input.value.trim())return;clearPending();const line='你 · '+input.value;current.messages.push(line);$('extra').append(el('p',line));input.value='';size();$('scroll').scrollTop=$('scroll').scrollHeight
 }
 input.oncompositionstart=()=>composing=true;input.oncompositionend=()=>{composing=false;parse()};input.oninput=parse;input.onscroll=()=>$('ghost').scrollTop=input.scrollTop;
-input.onkeydown=e=>{if(e.isComposing||composing)return;if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!e.repeat)submit();return}if(!ctx)return;const step=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
+input.onkeydown=e=>{if(e.isComposing||composing||e.keyCode===229)return;if(e.key==='Enter'&&!e.shiftKey&&(!touch.matches||ctx||rename||e.ctrlKey||e.metaKey)){e.preventDefault();if(!e.repeat)submit();return}if(!ctx)return;const step=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
  if(step&&ctx.data&&rows.length){e.preventDefault();selected=Math.max(0,Math.min(rows.length-1,selected+step));center();preview()}
  else if(step&&ctx.found?.length){e.preventDefault();active=(active+step+ctx.found.length)%ctx.found.length;const bs=[...$('choices').children];bs.forEach((b,i)=>b.setAttribute('aria-selected',i===active));bs[active].scrollIntoView({block:'nearest'})}
  else if(e.key==='Tab'&&!e.shiftKey){if(ctx?.data&&rows.length){e.preventDefault();openCmd('/'+ctx.cmd+' '+(ctx.explicit?ctx.op+' ':'')+key(rows[selected]))}else if(ctx.found?.length){e.preventDefault();openCmd('/'+ctx.found[active].cmd)}}};
 document.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing){close();input.focus()}};
-$('dismiss').onclick=$('close').onclick=()=>{close();input.focus()};$('slash').onclick=()=>ctx||rename?close():openCmd('/');$('model').onclick=()=>openCmd('/model ');$('agent').onclick=()=>openCmd('/agent ');$('send').onclick=submit;
-const approval=document.querySelector('.approve'),initial=approval.innerHTML;approval.onclick=e=>{if(e.target.tagName==='BUTTON')approval.textContent=e.target.textContent+' · 已模拟'};$('permission').onclick=()=>{approval.innerHTML=initial;close();say('仅模拟 · 刷新页面可恢复全部测试会话')};show(current);
+$('cancelEdit').onclick=$('dismiss').onclick=$('close').onclick=()=>{close();returnFocus()};$('slash').onclick=()=>ctx||rename?close():openCmd('/');$('model').onclick=()=>openCmd('/model ');$('agent').onclick=()=>openCmd('/agent ');$('send').onclick=submit;
+const approval=document.querySelector('.approve'),initial=approval.innerHTML;approval.onclick=e=>{if(e.target.tagName==='BUTTON')approval.textContent=e.target.textContent+' · 已模拟'};$('permission').onclick=()=>{approval.innerHTML=initial;close();say('仅模拟 · 刷新页面可恢复全部测试会话')};
+window.visualViewport?.addEventListener('resize',viewport);
+window.visualViewport?.addEventListener('scroll',viewport);
+window.addEventListener('resize',viewport);
+show(current);viewport();controls();
