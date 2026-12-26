@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
@@ -62,7 +62,13 @@ export function Composer({
   press,
   selectionPending,
   browseTerminal,
+  actions,
+  local,
+  setLocal,
 }: {
+  local: string
+  setLocal: (text: string) => void
+  actions: ReactNode
   view: View
   send: Send
   press: Press
@@ -72,7 +78,6 @@ export function Composer({
   const { panel, screen } = view
   const touch = useTouch()
   const [direct, setDirect] = useState(false)
-  const [local, setLocal] = useState('')
   const [waiting, setWaiting] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -232,6 +237,12 @@ export function Composer({
   }
   const selected = panel.options?.[panel.selected]
   const enter = selected?.label
+  const prefix = !browsing && !shell && (
+    panel.id === 'commands' ? '/' :
+    panel.id === 'session' ? (panel.title === 'Rename session' ? '/sessions rename ' : '/sessions ') :
+    panel.id === 'models' ? '/model ' : panel.id === 'agents' ? '/agent ' :
+    panel.id === 'variants' ? '/variant ' : panel.id === 'sub-sessions' ? '/subs ' : ''
+  )
   const modal = !!panel.id && !browsing
   const sending = editor && !shell && !modal
   const disabled =
@@ -268,22 +279,20 @@ export function Composer({
       {reading && <p role="status">Reading PNG…</p>}
       {error && <p role="alert">{error}</p>}
       {selectionPending && !completing && <p role="status">Waiting for selection. Choose again to retry.</p>}
-      {native && <NativeDraft value={local} change={setLocal} locked={waiting} />}
-      {native && local && (
-        <small className="review-note">
-          {local.includes('\n')
-            ? 'Paste into the terminal for review.'
-            : 'Review the terminal draft before sending.'}
-        </small>
+      {native && (
+        <div className="capture phone-line">
+          <NativeDraft value={local} locked={waiting} change={(value) => {
+            if (value === '/' && !local) press('p', { ctrl: true })
+            else setLocal(value)
+          }} />
+        </div>
       )}
+      {native && local && <small className="review-note">Review draft in Angela before sending.</small>}
       {!native && local && !modal && !waiting && (
-        <small className="review-note">
-          Local draft kept
-          <button onClick={() => setLocal('')}>Discard</button>
-        </small>
+        <small className="review-note">Local draft kept <button onClick={() => setLocal('')}>Discard</button></small>
       )}
       <div className="capture" data-choice={choice} hidden={native}>
-        <div className="draft">
+        <div className="draft" data-prefix={prefix || undefined}>
           {chars.slice(0, cursor).join('')}
           <span className="composing">{composition}</span>
           <span className="caret" ref={caret} />
@@ -380,6 +389,11 @@ export function Composer({
               )}
             </Menu>
           )}
+          {sending && <>
+            <button className="slash-trigger" aria-label="Commands" title="Commands · Ctrl P"
+              onClick={() => { if (!touch) field.current?.focus(); press('p', { ctrl: true }) }}>/</button>
+            {actions}
+          </>}
           {sending && (
             <input
               hidden

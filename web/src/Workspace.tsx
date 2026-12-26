@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import {
   Box,
   Check,
-  Menu as MenuIcon,
   ChevronRight,
   Command,
   Cpu,
@@ -10,15 +9,16 @@ import {
   Globe,
   History,
   Plus,
-  MessagesSquare,
+  SquareTerminal,
   Trash2,
   Unplug,
   X,
 } from 'lucide-react'
 import { Chat, useChatNavigation } from './Chat'
-import { useKeyboardViewport } from './Mobile'
 import { Composer } from './Composer'
+import { useKeyboardViewport, useTouch } from './Mobile'
 import { Menu } from './Menu'
+import { deletePrompt, SessionCommand } from './SessionCommand'
 import type { Input, Panel, Press, Screen, Send, View } from './protocol'
 
 const moveRetryMs = 1000
@@ -235,6 +235,14 @@ function TerminalPanel({
 }) {
   const current = useRef<HTMLButtonElement>(null)
   const body = useRef<HTMLDivElement>(null)
+  const scrolling = useRef(false)
+  const timer = useRef<number | undefined>(undefined)
+  const touch = useTouch()
+  const canScrollSelect = !touch && panel.id === 'session' && panel.title === 'Sessions'
+  useLayoutEffect(() => () => {
+    window.clearTimeout(timer.current)
+    scrolling.current = false
+  }, [panel])
   const { selected, options = [] } = panel
   useLayoutEffect(() => {
     const reveal = () => current.current?.scrollIntoView({ block: 'nearest' })
@@ -305,7 +313,26 @@ function TerminalPanel({
         </button>
       </div>
       {panel.id === 'sandbox' && panel.text && <p className="warning">{panel.text}</p>}
-      <div className="panel-body" data-panel={panel.id} ref={body}>
+      <div className="panel-body" data-panel={panel.id} ref={body}
+        onWheel={() => { scrolling.current = canScrollSelect }}
+        onTouchMove={() => { scrolling.current = false; window.clearTimeout(timer.current) }}
+        onScroll={e => {
+          if (!scrolling.current || !canScrollSelect) return
+          const list = e.currentTarget
+          window.clearTimeout(timer.current)
+          timer.current = window.setTimeout(() => {
+            scrolling.current = false
+            const center = list.getBoundingClientRect().top + list.clientHeight / 2
+            let distance = Infinity
+            let target = -1
+            list.querySelectorAll<HTMLButtonElement>('.option').forEach((row, i) => {
+              const rect = row.getBoundingClientRect()
+              const delta = Math.abs(rect.top + rect.height / 2 - center)
+              if (!row.disabled && delta < distance) { distance = delta; target = i }
+            })
+            if (target >= 0 && target !== selected) choose(target)
+          }, 130)
+        }}>
         {panel.id !== 'sandbox' && panel.text && (
           <p className={warning ? 'plain warning' : 'plain'}>{panel.text}</p>
         )}
@@ -357,7 +384,7 @@ function Actions({
     <Menu
       label="Actions"
       disabled={modal}
-      trigger={<MenuIcon />}
+      trigger={<Command />}
       footer={
         <div className="details">
           <strong>{host}</strong>
@@ -376,6 +403,10 @@ function Actions({
   )
 }
 
+const dataPanels = new Set(['session', 'sub-sessions', 'models', 'variants', 'stack-variants',
+  'agents', 'agent-model-models', 'agent-model-agents', 'agent-model-variants',
+  'agent-model-stack-variants', 'completions'])
+
 export function Workspace({
   host,
   view,
@@ -390,12 +421,33 @@ export function Workspace({
   const { screen, panel } = view
   const modal = !!panel.id && screen.focus !== 'chat'
   useKeyboardViewport()
+  // Keep the phone draft while the session picker temporarily replaces Composer.
+  const [local, setLocal] = useState('')
+  const [filter, setFilter] = useState(false)
+  useLayoutEffect(() => setFilter(false), [panel.id, panel.request_id])
+  const confirming = panel.id === 'session' && panel.title === deletePrompt
+  const sessionLine = modal && (confirming || (panel.id === 'session' && panel.title === 'Sessions' && !filter && !panel.input))
+  const layout = !modal ? 'chat' : panel.id === 'commands' ? 'command' : dataPanels.has(panel.id) ? 'data' : 'dialog'
   const navigation = useChatNavigation(view, send)
   const keys = usePanelKeys(view, navigation.send)
   const press = useCallback<Press>(
     (key, mods) => keys.send({ kind: 'key', payload: { key, ...mods } }),
     [keys.send],
   )
+  // Only promote exact picker commands, never arbitrary commands or destructive actions.
+  const opened = useRef('')
+  useLayoutEffect(() => {
+    const option = panel.options?.[panel.selected]
+    const query = panel.input?.trim().toLowerCase()
+    const picker = query === 'sessions' ? 'switch_session' : query === 'model' ? 'switch_model' : query === 'agent' ? 'switch_agent' : ''
+    if (!modal || panel.id !== 'commands' || !picker || option?.id !== picker) {
+      opened.current = ''
+      return
+    }
+    if (keys.pending || !panel.request_id || opened.current === panel.request_id) return
+    opened.current = panel.request_id
+    press('enter')
+  }, [modal, panel, keys.pending, press])
   return (
     <main
       className="workspace"
@@ -404,7 +456,7 @@ export function Workspace({
       }}
     >
       <header>
-        <Actions host={host} screen={screen} modal={modal} press={press} />
+        <SquareTerminal className="brand" />
         <strong>Angela</strong>
         <span className="machine" title={host}>
           {host}
@@ -414,17 +466,11 @@ export function Workspace({
         </span>
         {screen.sandbox && <Box aria-label="Sandbox active" />}
         <span className="spacer" />
-        <button
-          aria-label="Open session list"
-          title="Sessions"
-          disabled={modal}
-          onClick={() => press('s', { ctrl: true })}
-        >
-          <MessagesSquare />
-        </button>
+        <button className="touch-sessions" aria-label="Open session list" disabled={modal}
+          onClick={() => press('s', { ctrl: true })}><History /></button>
         {disconnect}
       </header>
-      <div className="stage">
+      <div className="stage" data-layout={layout}>
         <Chat
           key={`${screen.session_id}:${screen.history_cursor ?? ''}`}
           view={view}
@@ -445,14 +491,23 @@ export function Workspace({
                 choose={keys.choose}
               />
             )}
-            <Composer
-              key={screen.session_id}
-              view={view}
-              send={keys.send}
-              press={press}
-              selectionPending={keys.pending}
-              browseTerminal={() => navigation.wheel('up')}
-            />
+            {sessionLine ? (
+              <SessionCommand
+                key={`${panel.request_id}:${confirming ? panel.options?.[panel.selected]?.id : ''}`}
+                panel={panel} pending={keys.pending} press={press} filter={() => setFilter(true)}
+              />
+            ) : (
+              <Composer
+                local={local}
+                setLocal={setLocal}
+                view={view}
+                send={keys.send}
+                press={press}
+                selectionPending={keys.pending}
+                browseTerminal={() => navigation.wheel('up')}
+                actions={<Actions host={host} screen={screen} modal={modal} press={press} />}
+              />
+            )}
           </section>
         </div>
       </div>

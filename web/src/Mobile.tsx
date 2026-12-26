@@ -22,11 +22,13 @@ export function useKeyboardViewport() {
     function reset() {
       root.style.removeProperty('height')
       root.style.removeProperty('top')
+      root.removeAttribute('data-short')
     }
     function fit() {
       if (viewport!.scale !== 1) return reset()
       root.style.height = viewport!.height + 'px'
       root.style.top = viewport!.offsetTop + 'px'
+      root.toggleAttribute('data-short', viewport!.height < 500)
     }
     fit()
     viewport.addEventListener('resize', fit)
@@ -93,7 +95,7 @@ export function NativeDraft({
     <TextareaAutosize
       className="native-draft"
       aria-label="Message Angela"
-      placeholder="Message Angela"
+      placeholder="Message Angela or type /"
       readOnly={locked}
       minRows={1}
       maxRows={5}

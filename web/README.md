@@ -1,4 +1,4 @@
-# Angela Remote on a phone
+# Angela Remote · terminal layout on a phone
 
 This branch builds the real client. The browser connects to an Angela process through the existing encrypted WebSocket protocol. It has no model credentials or demo conversation store.
 
@@ -34,8 +34,8 @@ Run `/remote` and select **Tailscale Funnel** or **Custom WSS proxy** for cross-
 ## Touch controls
 
 - On an empty terminal draft, compose in the native text field. **Review** transfers text to the host. Check the resulting draft before **Send**. Multiline text uses terminal paste semantics. Check any attachments or shell mode changes.
-- For live slash completions or terminal shortcuts use **+ → Type directly in terminal**. Existing host drafts, commands, and dialogs use the terminal editor. Local text is held in memory and cleared on session change, pause, or disconnect.
-- Open sessions with the chat icon. Tap an option and wait for the host to highlight it before confirming. For approvals, **Confirm** applies to the host-selected option. Review hidden arguments on the terminal.
+- Use the **/** button to open commands, or type a single slash in an empty phone draft. For live slash completions or terminal shortcuts use **+ → Type directly in terminal**. Existing host drafts, commands, and dialogs use the terminal editor. Local text is held in memory and cleared on session change, pause, or disconnect.
+- Tap the history icon to open the session list. Scrolling on a phone only browses the list. Use the operation row to open, rename, delete, or filter. Closing the picker without changing sessions restores your local draft. Tap an option and wait for the host to highlight it before confirming. For approvals, **Confirm** applies to the host-selected option. Review hidden arguments on the terminal.
 
 The touch menus use [Vaul](https://vaul.emilkowal.ski/), the drawer primitive used by shadcn/ui. The draft uses [react-textarea-autosize](https://github.com/Andarist/react-textarea-autosize). Terminal input handling, Markdown filtering, history, and pairing stay with Angela.
 

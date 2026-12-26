@@ -236,7 +236,7 @@ article[data-status=summary] small { justify-content: center; }
 .shell-mode, .composer p[role=status] { color: var(--warning); }
 .capture { position: relative; }
 .draft { min-height: 40px; max-height: min(22dvh, 200px); overflow: auto; padding: 7px 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
-.capture textarea { position: absolute; inset: 0; opacity: 0; resize: none; width: 100%; height: 100%; padding: 0; border: none; font-size: 16px; }
+.capture textarea:not(.native-draft) { position: absolute; inset: 0; opacity: 0; resize: none; width: 100%; height: 100%; padding: 0; border: none; font-size: 16px; }
 .hint, .chosen { color: var(--muted); }
 .chosen { font-size: 14px; margin-right: 8px; }
 .composing { text-decoration: underline; }

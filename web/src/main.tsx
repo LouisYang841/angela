@@ -18,7 +18,8 @@ import { connect, type Connection } from './connection'
 import { parseLink, type View } from './protocol'
 import { Workspace } from './Workspace'
 import './style.css'
-import './mobile.css'
+import './terminal.css'
+import './touch.css'
 
 const Scanner = lazy(() => import('./Scanner'))
 const site = new URL('.', window.location.href).href
@@ -41,7 +42,7 @@ function Guide() {
         </div>
         <ol>
           <li>
-            In your Angela terminal, run <code>/remote</code> and choose a connection mode.
+            In your Angela terminal, run <code>/remote</code> and choose <strong>Continue</strong>.
           </li>
           <li>
             Review the access warning and choose <strong>Start sharing</strong>.
@@ -52,8 +53,8 @@ function Guide() {
           </li>
         </ol>
         <p>
-          Local links only work on the same device. For another device, use Tailscale Funnel or a trusted WSS
-          proxy.
+          Local links only work on the same device. For another device, configure a trusted WSS proxy in the
+          terminal first.
         </p>
         <p>
           Keep both links private. Either controls the entire process, including approvals. Disconnecting does
@@ -90,12 +91,7 @@ function Pairing({
   return (
     <main className="landing">
       <section className="pairing">
-        <div className="identity">
-          <span>
-            <SquareTerminal />
-          </span>
-          Angela <em>Remote</em>
-        </div>
+        <SquareTerminal className="mark" />
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -105,10 +101,9 @@ function Pairing({
             start(pair)
           }}
         >
-          <h1>Pair your device</h1>
+          <h1>Connect to Angela</h1>
           <p>
-            Run <code>/remote</code> in Angela and select <strong>Start sharing</strong> to get your link or
-            QR code.
+            Start sharing with <code>/remote</code> in your terminal, then use the pairing link or QR code.
           </p>
           <div className="tabs">
             <button
@@ -242,6 +237,7 @@ function App() {
   if (view)
     return (
       <Workspace
+        key={view.screen.session_id}
         host={host}
         view={view}
         disconnect={disconnect}

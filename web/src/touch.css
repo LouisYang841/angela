@@ -1,0 +1,106 @@
+/* Preserve the terminal palette for the portalled touch menus. */
+.workspace .capture[hidden], .touch-sessions, .workspace .actions button[hidden] { display: none; }
+.sheet-shade, .sheet { position: fixed; inset: 0; z-index: 10; }
+.sheet-shade { background: #10112266; }
+.sheet {
+  top: auto; max-height: 82dvh; overflow: auto; overscroll-behavior: contain;
+  background: var(--bg); color: var(--ink); outline: none; overflow-wrap: anywhere;
+  padding: 12px max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.sheet .row { margin: 8px 0 0 12px; }
+.sheet h2 { font: bold 16px var(--mono); color: var(--accent); }
+.sheet nav button { font: 15px var(--mono); min-height: 52px; gap: 14px; border-radius: 0; }
+.sheet nav svg { color: var(--accent); }
+.sheet kbd { display: none; }
+.workspace .native-draft {
+  background: transparent; padding: 9px 0; border: 0; flex: 1; min-width: 0;
+  font-size: 16px; line-height: 1.5; max-height: 25dvh; resize: none; outline: none;
+}
+.workspace .phone-line:focus-within { box-shadow: inset 0 -1px var(--accent); }
+.workspace .native-draft::placeholder { color: var(--muted); }
+.workspace .review-note { font: 12px/1.5 var(--mono); padding-left: 28px; }
+.workspace .actions .stage-it { font: 700 14px var(--mono); color: var(--accent); background: none; padding-inline: 6px; }
+.workspace .actions .stage-it:disabled { opacity: .65; }
+.workspace .actions .stage-it:enabled:hover { background: var(--subtle); color: var(--accent); }
+
+@media (pointer: coarse) {
+  #root:has(.workspace) { position: fixed; inset-inline: 0; }
+  .workspace .touch-sessions { display: inline-flex; }
+  .workspace .keypad[data-expanded=false] { display: none; }
+  .workspace .panel .controls { flex-direction: column-reverse; }
+  .workspace .dock .actions .send, .workspace .step-summary { min-height: 44px; min-width: 44px; }
+  .workspace .dock .actions .send { margin: 0; }
+  .workspace .dock .actions > button { padding-inline: 6px; }
+  .workspace .dock .actions button { touch-action: manipulation; }
+  .workspace .panel-body { scroll-padding-block: 4px; }
+  .workspace .session-line .actions .primary { text-transform: capitalize; }
+  .workspace .session-line .params button { min-height: 44px; }
+  .workspace .session-line .params button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 6px; }
+  .workspace .session-line .chosen { display: block; line-height: 1.4; max-height: 2.8em; overflow: auto; }
+  .workspace .session-line .draft { max-height: none; }
+  .workspace .session-line .params { flex-wrap: nowrap; overflow-x: auto; }
+  .workspace .session-line input { padding-block: 6px; }
+  .workspace .stage[data-layout=command] .panel-body { max-height: 42dvh; }
+  .workspace .stage:is([data-layout=command],[data-layout=data]) .option { padding-block: 10px; }
+  .workspace .stage:is([data-layout=command],[data-layout=data]) .option[aria-current=true] { background: var(--subtle); }
+  .workspace .stage:is([data-layout=command],[data-layout=data]) .actions { flex-wrap: nowrap; }
+  .workspace .stage:is([data-layout=command],[data-layout=data]) .controls { padding: 0; }
+  .workspace .panel-title { min-width: 0; }
+  .workspace .panel .actions .primary { flex-shrink: 0; }
+  .workspace .panel .capture .draft { font-size: 16px; }
+  .workspace .panel .capture[data-choice=true] { margin-block: 0 6px; }
+  .workspace .panel .capture[data-choice=true] .draft { font-size: 13px; }
+  .workspace .panel-body[data-panel=permissions] .option { min-height: 48px; }
+  .workspace .panel-body[data-panel=permissions] .option[aria-current=true] { font-weight: 700; color: var(--accent); }
+  .workspace .panel .actions .chosen { min-width: 0; }
+  .workspace .panel .actions { padding-inline: 6px; }
+  .workspace .panel:has(.session-line) .primary { color: var(--accent); background: var(--subtle); }
+  #root[data-short] .workspace .dock { padding-block: 0 4px; }
+  #root[data-short] .workspace .native-draft { max-height: 76px; }
+  #root[data-short] .workspace .review-note { display: none; }
+  #root[data-short] .workspace .stage[data-layout=command] { grid-template-rows: 0 auto minmax(0,1fr) auto; }
+  #root[data-short] .workspace .stage[data-layout=command] .panel-body { max-height: none; }
+  #root[data-short] .workspace .stage:is([data-layout=data],[data-layout=command]) .composer { max-height: min(50dvh, 160px); }
+}
+@media (max-width: 740px) {
+  .workspace header { gap: 2px; padding-inline: 10px; }
+  .workspace header strong { margin-inline: 5px; }
+  .workspace .activity { font-size: 12px; }
+  .workspace .stage[data-layout=data] .panel-title { margin-right: var(--gutter); }
+  .workspace .dock .actions .permission { min-width: 44px; max-width: calc(100% - 218px); }
+  .workspace .dock .actions .permission span { text-overflow: ellipsis; }
+  .workspace .dock .composer .actions { flex-wrap: nowrap; }
+  .workspace .step-list { padding-left: 8px; }
+  .workspace .messages { padding-bottom: 20px; }
+  .workspace .tool code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .workspace .session-line .params button { padding-inline: 6px; }
+}
+@media (max-width: 375px) {
+  .workspace .dock .actions .permission { gap: 0; }
+  .workspace .dock .actions .permission svg { display: none; }
+  .workspace .dock .actions .permission span { font-size: 12px; }
+}
+@media (max-height: 500px) {
+  .workspace header { min-height: 44px; }
+  .stage[data-layout=command] { grid-template-rows: 0 auto minmax(0,1fr) auto; }
+  .stage[data-layout=command] .panel-body { max-height: none; }
+}
+/* The terminal's transparent keystroke capture must never cover the native draft. */
+.workspace .phone-line textarea.native-draft {
+  position: static; inset: auto; opacity: 1; width: auto; height: auto; cursor: text;
+}
+.workspace .stage:is([data-layout=command],[data-layout=data]) .panel .capture {
+  background: none; border: none; border-radius: 0;
+}
+.workspace .stage:is([data-layout=command],[data-layout=data]) .panel .capture:focus-within {
+  box-shadow: inset 0 -1px var(--accent);
+}
+@media (pointer: coarse) {
+  .workspace .welcome { align-items: start; text-align: left; width: var(--measure); margin: auto; padding-inline: 0; }
+  .workspace .welcome h1 { font: bold 20px/1.4 var(--mono); color: var(--accent); }
+  .workspace .welcome p { font-size: 15px; margin-top: 8px; }
+  .workspace .welcome .mark { display: none; }
+  .workspace .welcome h1 { margin-top: auto; }
+  .workspace .welcome p { margin-bottom: auto; }
+  .workspace .stage[data-layout=command] .panel .draft { padding-inline: 0; }
+}

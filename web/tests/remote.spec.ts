@@ -575,6 +575,8 @@ test('Pages client pairs with the Go controller and follows terminal state', asy
     publish('application', { screen: { ...screen, focus: 'dialog' }, panel: sessions })
     await test.step('rapid selection changes wait for the host and keep only the last target', async () => {
       const enter = page.getByRole('button', { name: 'Enter', exact: true })
+      // The redesign opens /sessions first. Filter switches to the live terminal editor.
+      await page.getByRole('button', { name: 'Filter', exact: true }).click()
       await expect(page.locator('.hint')).toHaveText('Type to filter or use the arrow keys')
       for (const i of [1, 5, 2]) await page.getByText(`Session ${i}`, { exact: true }).click()
       expect(await next()).toMatchObject({ kind: 'key', payload: { key: 'down' } })
@@ -1052,8 +1054,9 @@ test('live reasoning and tools fold into the reply and remain available after re
         expect(await page.locator('.composer').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
         const input = (await field.boundingBox())!
         expect(input.height).toBeLessThan(48)
-        if (width > 680) expect(Math.abs(input.y - box.y)).toBeLessThan(6)
-        else expect(input.y + input.height).toBeLessThanOrEqual(box.y)
+        // The terminal prompt occupies its own line on both desktop and mobile.
+        expect(input.y + input.height).toBeLessThanOrEqual(box.y)
+        expect(box.y - input.y - input.height).toBeLessThan(12)
       }
     }
   } finally {
@@ -1409,7 +1412,6 @@ test('history restores after reconnect, paginates locally and ignores stale resp
     stop()
   }
 })
-
 test.describe('touch remote', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 740 } })
 
@@ -1421,7 +1423,12 @@ test.describe('touch remote', () => {
       await pair(page, Buffer.from(await next(), 'base64'), next)
       publish('snapshot', snapshot)
       const input = page.getByLabel('Message Angela', { exact: true })
+      await input.fill('/')
+      expect(await next()).toMatchObject({ kind: 'key', payload: { key: 'p', ctrl: true } })
+      await expect(input).toHaveValue('')
       await input.fill('检查 配对')
+      await expect(input).toHaveCSS('opacity', '1')
+      await expect(input).toHaveCSS('position', 'static')
       await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 3))
       await page.keyboard.insertText('手机')
       await expect(input).toHaveValue('检查手机配对')
@@ -1455,6 +1462,33 @@ test.describe('touch remote', () => {
       await confirm.tap()
       expect(await next()).toMatchObject({ payload: { key: 'enter', request_id: 'approval', option_id: 'deny' } })
       publish('application', snapshot)
+      await input.fill('keep me')
+      await page.getByRole('button', { name: 'Open session list' }).tap()
+      expect(await next()).toMatchObject({ payload: { key: 's', ctrl: true } })
+      const sessions = {
+        id: 'session', request_id: 'picker', title: 'Sessions', selected: 0,
+        options: Array.from({ length: 30 }, (_, i) => ({ id: String(i), label: 'Session ' + i })),
+      }
+      publish('application', { screen: { ...screen, focus: 'dialog' }, panel: sessions })
+      const command = page.getByLabel('Session command')
+      await expect(command).toBeVisible()
+      await expect(command).not.toBeFocused()
+      const list = page.locator('.panel-body')
+      await list.dispatchEvent('touchmove')
+      await list.evaluate((el) => { el.scrollTop = 250 })
+      await expect(page.locator('.chosen')).toHaveText('Session 0')
+      await list.evaluate((el) => { el.scrollTop = 0 })
+      await page.getByText('Session 1', { exact: true }).tap()
+      expect(await next()).toMatchObject({ kind: 'key', payload: { key: 'down' } })
+      const submit = page.locator('.session-line .primary')
+      await expect(submit).toBeDisabled()
+      publish('key', { panel: { ...sessions, selected: 1 } })
+      await expect(submit).toBeEnabled()
+      await expect(page.locator('.chosen')).toHaveText('Session 1')
+      await page.getByRole('button', { name: 'Close panel' }).tap()
+      expect(await next()).toMatchObject({ payload: { key: 'esc' } })
+      publish('application', snapshot)
+      await expect(input).toHaveValue('keep me')
       await input.fill('private')
       publish('session', { ...snapshot, screen: { ...screen, session_id: 'next' } })
       await expect(input).toHaveValue('')
