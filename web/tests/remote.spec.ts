@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { expect, test, type Page } from '@playwright/test'
 import { chatRows, summarizeSteps } from '../src/rows'
-import { acceptedDraft, panelRows, queryFor } from '../src/commandData'
+import { acceptedDraft, matchesPicker, panelRows, queryFor } from '../src/commandData'
 import { parseLink, project, type HistoryPage, type Item, type Projection, type Screen } from '../src/protocol'
 
 const site = 'https://naturalselect.github.io/angela/'
@@ -317,7 +317,11 @@ test('command desk only submits acknowledged drafts in the same editor mode', ()
     { label: 'Group', disabled: true }, { id: 'x', label: 'same' }, { id: 'y', label: 'same' },
   ] }
   expect(panelRows(panel).map(row => [row.id, row.index])).toEqual([['x', 1], ['y', 2]])
+  expect(panelRows({ ...panel, text: 'Rows 11–13 of 90' }).map(row => row.number)).toEqual(['#12', '#13'])
   expect(queryFor('/sessions delete same', panel)).toMatchObject({ op: 'delete', query: 'same' })
+  expect(matchesPicker('/sessions delete same', 'session')).toBe(true)
+  expect(matchesPicker('/session', 'session')).toBe(false)
+  expect(matchesPicker('/models', 'models')).toBe(false)
 })
 
 test('offline preview never pairs and discards its session on exit', async ({ page }) => {
@@ -331,9 +335,20 @@ test('offline preview never pairs and discards its session on exit', async ({ pa
   const input = page.getByLabel('Message or command')
   await input.fill('offline example')
   await page.getByRole('button', { name: 'Commands', exact: true }).click()
+  await expect(page.locator('.suggestions button').filter({ hasText: '/terminal' })).toHaveCount(0)
   await page.locator('.suggestions button').filter({ hasText: '/sessions' }).click()
-  await page.locator('.objects button').nth(1).click()
-  await expect(page.locator('.objects')).toHaveCount(0)
+  const data = page.locator('.command-list .suggestions[data-kind=data]')
+  await expect(data).toBeVisible()
+  await expect(page.locator('.conversation')).toBeVisible()
+  await expect(input).toHaveValue('/sessions')
+  await input.press('Backspace')
+  await expect(data).toHaveCount(0)
+  await expect(input).toHaveValue('/session')
+  await expect(page.locator('.suggestions[data-kind=command]')).toBeVisible()
+  await input.press('s')
+  await expect(data.locator('button').nth(1)).toContainText('#02')
+  await data.locator('button').nth(1).click()
+  await expect(data).toHaveCount(0)
   await expect(input).toHaveValue(/\/sessions open /)
   await page.getByLabel('Cancel', { exact: true }).click()
   await expect(input).toHaveValue('offline example')

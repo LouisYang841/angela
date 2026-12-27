@@ -35,6 +35,8 @@
 .desk .objects small { max-width: 48%; text-align: right; }
 .desk .suggestions button { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); min-height: 46px; }
 .desk .suggestions code { font: 14px var(--mono); background: none; padding: 0; color: var(--accent); }
+.desk .suggestions code:only-child { grid-column: 1 / -1; }
+.desk .suggestions button:active { color: var(--accent); background: var(--subtle); }
 .desk .command-list { display: flex; flex-direction: column; min-height: 0; max-height: min(42cqh,340px); }
 .desk .command-list > small { min-height: 32px; flex: none; }
 .desk .operations { gap: 20px; font-family: var(--mono); }
@@ -71,7 +73,8 @@
 .desk .desk-status button { font: inherit; min-width: 44px; }
 .desk .desk-status button:first-child { color: var(--accent); font-size: 19px; font-weight: bold; justify-content: start; }
 .desk .desk-status button:last-child { max-width: 42%; overflow-wrap: anywhere; }
-.leave-terminal { position: fixed; top: 0; left: 50%; transform: translateX(-50%); color: var(--ink); background: var(--bg); }
+.desk :is(.objects,.suggestions) .session-name { display: flex; align-items: baseline; gap: 12px; background: none; padding: 0; color: var(--ink); font: 14px/1.5 system-ui,sans-serif; }
+.desk .session-name span { flex: none; min-width: 3ch; font: 600 13px var(--mono); color: var(--accent); }
 @media(max-width:800px) {
   .desk header { padding-right: 6px; }
   .workspace.desk { --paragraph: 10px; --group: 17px; --turn: 30px; }
@@ -81,17 +84,15 @@
   .desk .prompt-line button:first-child { width: 40px; margin-left: -14px; padding-left: 12px; }
   .desk .suggestions code { font-size: 13px; }
 }
-@media(max-width:630px) {
-  .desk[data-picker=true] .desk-body { flex-direction: column; }
-  .desk[data-picker=true] .conversation { display: none; }
-  .desk[data-picker=true] aside { flex: 1; width: 100%; padding: 6px var(--pad); }
-  .desk[data-picker=true] .desk-main { flex: none; max-height: 55%; overflow: auto; }
+@media(pointer:coarse), (max-width:630px) {
   .desk .operations { justify-content: space-around; }
+  .desk .command-list { max-height: min(38cqh,320px); }
+  .desk .suggestions { touch-action: pan-y pinch-zoom; }
 }
 @container (height < 460px) {
   .desk header { min-height: 40px; }
   .desk .desk-topic { display: none; }
-  .desk .command-list { max-height: 38cqh; }
+  .desk .command-list { max-height: 32cqh; }
   .desk .command-list > small { display: none; }
   .desk .objects button { min-height: 44px; }
   .desk footer { padding-block: 0; }

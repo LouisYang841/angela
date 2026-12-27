@@ -20,16 +20,26 @@ export const pickerCommands = new Set(['switch_session', 'switch_model', 'switch
 export const operations: Record<string, string[]> = {
   session: ['open', 'rename', 'delete'], 'sub-sessions': ['open', 'stop'],
 }
-export type Row = { id: string; name: string; detail: string; index: number; current?: boolean }
+export type Row = { id: string; name: string; detail: string; index: number; number?: string }
 
 export function panelRows(panel: Panel): Row[] {
+  // The host may send only a window of the list. Number before client filtering.
+  const first = Number(/^Rows (\d+)[–-]/.exec(panel.text ?? '')?.[1] ?? 1)
   return (panel.options ?? []).flatMap((option, index) => {
     if (!option.id || option.disabled) return []
     const id = option.id
-    if (panel.id !== 'commands') return [{ id, name: option.label, detail: option.description ?? '', index }]
+    if (panel.id !== 'commands') {
+      const number = panel.id === 'session' ? '#' + String(first + index).padStart(2, '0') : undefined
+      return [{ id, name: option.label, detail: option.description ?? '', index, number }]
+    }
     const alias = Object.hasOwn(aliases, id) ? aliases[id] : id.startsWith('command:') ? option.label : id.replaceAll('_', '-')
     return [{ id, name: '/' + alias, detail: option.label, index }]
   })
+}
+
+// A picker belongs to a whole command token, not a prefix or a search term.
+export function matchesPicker(line: string, panelId: string) {
+  return Object.hasOwn(pickers, panelId) && line.split(/\s/, 1)[0] === '/' + pickers[panelId]
 }
 
 export function queryFor(line: string, panel: Panel) {

@@ -1,24 +1,28 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { deletePrompt, SessionCommand } from './SessionCommand'
 import { ChevronRight, ArrowUp, CornerDownLeft, Square } from 'lucide-react'
 import { Chat, useChatNavigation } from './Chat'
 import { Workspace, usePanelKeys } from './Workspace'
-import { acceptedDraft, panelRows, pickerCommands, pickers, queryFor, type Row } from './commandData'
+import { acceptedDraft, matchesPicker, panelRows, pickerCommands, pickers, queryFor, type Row } from './commandData'
 import './commandDesk.css'
 
 type Props = Parameters<typeof Workspace>[0]
 type Choice = { request: string; row: Row; open: boolean }
 const local: Row[] = [
   { id: 'local:attach', name: '/attach', detail: 'Attach PNG', index: -1 },
-  { id: 'local:terminal', name: '/terminal', detail: 'Type directly in terminal', index: -1 },
   { id: 'local:theme', name: '/theme', detail: 'Indigo / Neutral', index: -1 },
 ]
-const topCommands = ['switch_session', 'new_session', 'switch_model', 'switch_agent', 'local:attach', 'show_tree_usage', 'local:terminal']
+const topCommands = ['switch_session', 'new_session', 'switch_model', 'switch_agent', 'local:attach', 'show_tree_usage']
 function priority(row: Row) {
   const i = topCommands.indexOf(row.id)
   return i === -1 ? topCommands.length : i
 }
-const coarse = () => matchMedia('(pointer: coarse), (max-width: 630px)').matches
+const touchLayout = matchMedia('(pointer: coarse), (max-width: 630px)')
+const coarse = () => touchLayout.matches
+function subscribeLayout(update: () => void) {
+  touchLayout.addEventListener('change', update)
+  return () => touchLayout.removeEventListener('change', update)
+}
 
 export function CommandDesk(props: Props) {
   return <SessionDesk key={props.view.screen.session_id} {...props} />
@@ -27,6 +31,7 @@ export function CommandDesk(props: Props) {
 function SessionDesk(props: Props) {
   const { view, host, send, disconnect, preview } = props
   const { panel, screen, editor } = view
+  const inline = useSyncExternalStore(subscribeLayout, coarse)
   const root = useRef<HTMLElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -38,12 +43,12 @@ function SessionDesk(props: Props) {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [index, setIndex] = useState(0)
   const [note, setNote] = useState('')
-  const [direct, setDirect] = useState(false)
   const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const [transfer, setTransfer] = useState<{ text: string; attachments: number } | null>(null)
   const sent = useRef(false)
   const prior = useRef(panel.id)
   const opening = useRef('')
+  const returning = useRef('')
   const commandPanel = panel.id === 'commands'
   const dataPanel = Object.hasOwn(pickers, panel.id) && (panel.id !== 'session' || panel.title === 'Sessions')
   const deleting = panel.id === 'session' && panel.title === deletePrompt && screen.focus === 'dialog'
@@ -52,18 +57,19 @@ function SessionDesk(props: Props) {
   const picked = choice?.request === request && request ? choice : null
   const selected = panel.options?.[panel.selected]
   const matched = !!picked && !keys.pending && selected?.id === picked.row.id && !selected.disabled
-  const line = command ?? (dataPanel ? `/${pickers[panel.id]} ` : commandPanel ? '/' : '')
+  const line = command ?? (dataPanel ? `/${pickers[panel.id]}` : commandPanel ? '/' : '')
+  const leaving = supported && dataPanel && !matchesPicker(line, panel.id)
   const { op, query, ops } = queryFor(line, panel)
   const commandRows = panelRows(panel)
   if (commandPanel) {
     commandRows.push(...local.filter(row => row.id !== 'local:attach' || screen.supports_images))
     commandRows.sort((a,b) => priority(a) - priority(b))
   }
-  const rows = commandRows.filter(row => !query || `${row.name} ${row.detail}`.toLowerCase().includes(query))
-  const choosing = supported && !picked
+  const rows = commandRows.filter(row => !query || `${row.number ?? ''} ${row.name} ${row.detail}`.toLowerCase().includes(query))
+  const choosing = supported && !picked && !leaving
   const inCommand = supported || command !== null
   const value = inCommand ? line : draft
-  const fallback = direct || (!deleting && !supported && (!!panel.id || screen.focus !== 'editor')) ||
+  const fallback = (!deleting && !supported && (!!panel.id || screen.focus !== 'editor')) ||
     editor.shell_mode || (!!editor.draft && !transfer)
   const firstMessage = view.history?.tail?.find(item => item.role === 'user')?.text
   const topic = firstMessage?.split('\n', 1)[0]?.slice(0, 64) || 'Sessions'
@@ -72,6 +78,7 @@ function SessionDesk(props: Props) {
     keys.send({ kind: 'key', payload: { key, ctrl } })
   }
   function clear() {
+    returning.current = ''
     setCommand(null)
     setChoice(null)
     setIndex(0)
@@ -89,11 +96,10 @@ function SessionDesk(props: Props) {
     setIndex(0)
     press('p', true)
   }
-  function pick(row: Row) {
+  function pick(row: Row, typedCommand = false) {
     if (row.index < 0) {
       cancel()
       if (row.id === 'local:theme') setDark(old => !old)
-      if (row.id === 'local:terminal') setDirect(true)
       if (row.id === 'local:attach') file.current?.click()
       return
     }
@@ -102,7 +108,7 @@ function SessionDesk(props: Props) {
     setChoice({ request, row, open })
     const typed = open && line.startsWith(row.name + ' ') ? line : row.name
     setCommand(commandPanel ? typed : `/${pickers[panel.id]}${op ? ' ' + op : ''} ${row.name}`)
-    if (coarse()) field.current?.blur()
+    if (!typedCommand && inline) field.current?.blur()
     keys.choose(row.index)
   }
   function confirm() {
@@ -115,20 +121,32 @@ function SessionDesk(props: Props) {
   useLayoutEffect(() => {
     sent.current = false
     if (prior.current !== panel.id) {
-      if (!panel.id || !supported) clear()
+      // Escape closes the host picker. Wait for its acknowledgement before
+      // reopening Commands; sending both keys at once races the focus change.
+      if (returning.current && !panel.id && screen.focus === 'editor' && command?.startsWith('/')) {
+        returning.current = ''
+        press('p', true)
+      } else if (!panel.id || !supported) clear()
       else if (dataPanel) {
-        const prefix = '/' + pickers[panel.id]
-        setCommand(text => text === prefix ? prefix + ' ' : text?.startsWith(prefix + ' ') ? text : prefix + ' ')
+        if (!opening.current && !matchesPicker(line, panel.id)) setCommand('/' + pickers[panel.id])
         setChoice(null)
         setIndex(0)
-      }
+      } else returning.current = ''
       prior.current = panel.id
     }
     if (!commandPanel) opening.current = ''
   }, [panel.id, request, supported, commandPanel, dataPanel])
 
   useLayoutEffect(() => {
-    if (direct || !supported || !commandPanel || !request || keys.pending || opening.current === request) return
+    if (!leaving || !request || returning.current === request) return
+    returning.current = request
+    setChoice(null)
+    setIndex(0)
+    press('esc')
+  }, [leaving, request])
+
+  useLayoutEffect(() => {
+    if (!supported || !commandPanel || !request || keys.pending || opening.current === request) return
     if (picked) {
       // Only navigate to known pickers automatically, after the echo matches.
       if (picked.open && matched) {
@@ -139,8 +157,8 @@ function SessionDesk(props: Props) {
     }
     const word = line.trim().split(/\s+/)[0]
     const exact = commandRows.find(row => pickerCommands.has(row.id) && word === row.name)
-    if (exact) pick(exact)
-  }, [line, panel, keys.pending, picked, matched, supported, direct])
+    if (exact) pick(exact, true)
+  }, [line, panel, keys.pending, picked, matched, supported])
 
   useLayoutEffect(() => {
     if (!transfer) return
@@ -192,7 +210,7 @@ function SessionDesk(props: Props) {
     if (transfer) return
     if (inCommand) {
       if (picked) confirm()
-      else if (supported && rows[index]) pick(rows[index])
+      else if (choosing && rows[index]) pick(rows[index])
       return
     }
     if (screen.busy) return press('esc')
@@ -208,33 +226,30 @@ function SessionDesk(props: Props) {
     else send({ kind:'paste', payload:{ text:draft } })
   }
 
-  if (fallback) return <>
-    <Workspace {...props} />
-    {direct && !panel.id && !editor.draft && !editor.shell_mode && (
-      <button className="leave-terminal" onClick={() => setDirect(false)}>Back to chat</button>
-    )}
-  </>
+  if (fallback) return <Workspace {...props} />
 
   const renderRows = (data: boolean): ReactNode => (
-    <div className={data ? 'objects' : 'suggestions'} key={request + query}>
+    <div className={data && !inline ? 'objects' : 'suggestions'} data-kind={data ? 'data' : 'command'} key={request + query}>
       {panel.text && <small>{panel.text}</small>}
       {!rows.length && <small>No matches</small>}
       {rows.map((row,i) => (
         <button key={row.id} ref={index === i ? selectedRow : undefined}
-          aria-current={index === i && !coarse()} disabled={keys.pending} onClick={() => pick(row)}>
-          {data ? <span>{row.name}</span> : <code>{row.name}</code>}
-          <small>{row.detail}</small>
+          aria-current={index === i && !inline} disabled={keys.pending} onClick={() => pick(row)}>
+          {row.number ? (
+            <code className="session-name"><span>{row.number}</span>{row.name}</code>
+          ) : data && !inline ? <span>{row.name}</span> : <code>{row.name}</code>}
+          {row.detail && <small>{row.detail}</small>}
         </button>
       ))}
     </div>
   )
   return (
-    <main ref={root} className="workspace desk" data-dark={dark} data-picker={dataPanel && choosing}>
+    <main ref={root} className="workspace desk" data-dark={dark}>
       <header><strong>Angela</strong><span className="machine">{host}</span><span className="spacer" />
         <span role="status">{preview ? '本地预览' : screen.busy ? 'Working' : 'Connected'}</span>{disconnect}
       </header>
       <div className="desk-body">
-        {dataPanel && choosing && <aside>
+        {dataPanel && choosing && !inline && <aside>
           <div className="picker-label"><b>/{pickers[panel.id]} {op}</b><small>{rows.length}</small></div>
           {renderRows(true)}
         </aside>}
@@ -246,8 +261,8 @@ function SessionDesk(props: Props) {
           {deleting ? <footer>
             <SessionCommand key={`${request}:${selected?.id}`} panel={panel} pending={keys.pending} press={pressKey => press(pressKey)} filter={() => {}} />
           </footer> : <footer>
-            {commandPanel && choosing && <section className="command-list">
-              <small>{panel.title} · {rows.length}</small>{renderRows(false)}
+            {choosing && (commandPanel || inline) && <section className="command-list">
+              <small>{panel.title} · {rows.length}</small>{renderRows(dataPanel)}
             </section>}
             {dataPanel && choosing && ops.length > 0 && <div className="operations">
               {ops.map(action => <button key={action} aria-pressed={op === action} onClick={() => {
@@ -285,7 +300,7 @@ function SessionDesk(props: Props) {
                   }
                 }} />
               <button aria-label={inCommand ? 'Confirm' : screen.busy ? 'Stop' : 'Send'} onClick={submit}
-                disabled={!!transfer || keys.pending || (inCommand && (picked ? !matched || picked.open : !supported || !rows[index]))}>
+                disabled={!!transfer || keys.pending || (inCommand && (picked ? !matched || picked.open : !choosing || !rows[index]))}>
                 {inCommand ? <CornerDownLeft /> : screen.busy ? <Square fill="currentColor" /> : <ArrowUp />}
               </button>
             </div>
